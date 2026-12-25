@@ -105,11 +105,11 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
             key={photo.id}
             className="bg-white rounded-2xl border border-[#EAE0E0] overflow-hidden flex flex-col shadow-[0_1px_3px_rgba(24,16,16,0.04)]"
           >
-            <div className="relative aspect-[4/3] bg-black">
+            <div className="relative aspect-[4/3] bg-[#121010]">
               <img
                 src={photo.dataUrl}
                 alt={`Ảnh nghiệm thu ${index + 1}`}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
               <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-xs font-bold">
                 Ảnh {index + 1}

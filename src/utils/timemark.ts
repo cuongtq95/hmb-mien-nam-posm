@@ -92,24 +92,24 @@ export function drawTimemarkOnCanvas(
   meta: TimemarkMetadata
 ): void {
   const shortEdge = Math.min(canvasWidth, canvasHeight);
-  const scale = Math.max(0.65, Math.min(1.35, shortEdge / 960));
+  const scale = Math.max(0.42, Math.min(1.25, shortEdge / 960));
 
-  const margin = Math.round(18 * scale);
-  const padX = Math.round(12 * scale);
-  const padY = Math.round(9 * scale);
+  const margin = Math.max(8, Math.round(16 * scale));
+  const padX = Math.max(7, Math.round(11 * scale));
+  const padY = Math.max(6, Math.round(8 * scale));
   const accentW = Math.max(3, Math.round(4 * scale));
-  const radius = Math.round(10 * scale);
+  const radius = Math.max(6, Math.round(9 * scale));
 
   const fontFamily = '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const timeFontSize = Math.round(16 * scale);
-  const badgeFontSize = Math.round(10.5 * scale);
-  const dealerFontSize = Math.round(13.5 * scale);
-  const infoFontSize = Math.round(11 * scale);
+  const timeFontSize = Math.max(10, Math.round(15 * scale));
+  const badgeFontSize = Math.max(8, Math.round(10 * scale));
+  const dealerFontSize = Math.max(9, Math.round(12.5 * scale));
+  const infoFontSize = Math.max(8, Math.round(10.5 * scale));
 
   const isPortrait = canvasHeight > canvasWidth;
   const maxBoxWidth = Math.min(
     canvasWidth - margin * 2,
-    Math.round(canvasWidth * (isPortrait ? 0.88 : 0.62))
+    Math.round(canvasWidth * (isPortrait ? 0.86 : 0.56))
   );
   const contentMaxWidth = maxBoxWidth - padX * 2 - accentW - Math.round(6 * scale);
 
