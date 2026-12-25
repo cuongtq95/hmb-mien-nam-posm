@@ -82,13 +82,7 @@ export function App() {
   }, [tdvName, tdvPhone]);
 
   const handleCapturePhoto = (photo: CapturedPhoto) => {
-    setCapturedPhotos((prev) => {
-      const next = [...prev, photo];
-      if (next.length >= 3) {
-        setCaptureStage('review');
-      }
-      return next;
-    });
+    setCapturedPhotos((prev) => [...prev, photo]);
   };
 
   const handleUpdatePhotoNote = (photoId: string, photoNote: string) => {

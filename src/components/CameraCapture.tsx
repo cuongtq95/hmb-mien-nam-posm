@@ -6,6 +6,8 @@ import {
   SwitchCamera,
   Check,
   MapPin,
+  RotateCcw,
+  Plus,
 } from 'lucide-react';
 import { CapturedPhoto, Dealer, GpsCoords } from '../types/posm';
 import {
@@ -54,7 +56,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const [isStreamReady, setIsStreamReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isFlashing, setIsFlashing] = useState(false);
-  const [justCapturedToast, setJustCapturedToast] = useState<string | null>(null);
+
+  // Instant post-capture confirmation state (keeps camera stream warm in background)
+  const [pendingPhoto, setPendingPhoto] = useState<CapturedPhoto | null>(null);
 
   // Live clock & background GPS for Timemark
   const [now, setNow] = useState<Date>(() => new Date());
@@ -66,6 +70,20 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const currentIndex = Math.min(existingPhotos.length + 1, maxPhotos);
   const latestPhoto =
     existingPhotos.length > 0 ? existingPhotos[existingPhotos.length - 1] : null;
+  const totalIfConfirmed = existingPhotos.length + (pendingPhoto ? 1 : 0);
+  const canTakeMoreAfterPending = totalIfConfirmed < maxPhotos;
+
+  // Lock body scroll while full-screen camera is open (prevents iOS Safari bounce/bar jump)
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.documentElement.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overscrollBehavior = prevOverscroll;
+    };
+  }, []);
 
   // Tick live clock every second for Timemark preview
   useEffect(() => {
@@ -203,7 +221,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Mirror selfie frame before stamping Timemark so text stays right-side up
+    // Mirror front camera frame before stamping Timemark so text stays readable
     ctx.save();
     if (facingMode === 'user') {
       ctx.translate(targetW, 0);
@@ -229,10 +247,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
 
     setIsFlashing(true);
-    window.setTimeout(() => setIsFlashing(false), 150);
-
-    setJustCapturedToast(`Đã chụp ảnh ${currentIndex}/${maxPhotos}`);
-    window.setTimeout(() => setJustCapturedToast(null), 1100);
+    window.setTimeout(() => setIsFlashing(false), 140);
 
     const captured: CapturedPhoto = {
       id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -244,19 +259,38 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       gps: gps ?? null,
     };
 
-    onCapturePhoto(captured);
+    // Open full-screen confirmation immediately so user can verify photo + Timemark
+    setPendingPhoto(captured);
+  };
+
+  const handleRetakePending = () => {
+    setPendingPhoto(null);
+  };
+
+  const handleKeepAndTakeMore = () => {
+    if (!pendingPhoto) return;
+    onCapturePhoto(pendingPhoto);
+    setPendingPhoto(null);
+  };
+
+  const handleConfirmAndReview = () => {
+    if (pendingPhoto) {
+      onCapturePhoto(pendingPhoto);
+      setPendingPhoto(null);
+    }
+    stopStream();
+    onFinishToReview();
   };
 
   const handleToggleCamera = () => {
     setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  const cleanAddress =
-    dealer.address?.trim() || `${dealer.district}, ${dealer.province}`;
+  const cleanAddress = dealer.address?.trim() || `${dealer.district}, ${dealer.province}`;
 
   return (
     <main className="fixed inset-0 z-50 h-dvh w-screen bg-black text-white flex flex-col landscape:flex-row overflow-hidden select-none">
-      {/* Live Camera Viewfinder Area */}
+      {/* Live Camera Viewfinder Area (kept mounted so retake/capture-more is instant) */}
       <div
         className="relative flex-1 min-h-0 min-w-0 bg-black flex items-center justify-center overflow-hidden"
         aria-label="Khung ngắm camera"
@@ -275,9 +309,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         {isFlashing && <div className="absolute inset-0 bg-white/75 pointer-events-none z-30" />}
 
         {/* Top Control Bar with clean gradient scrim */}
-        <div className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-3 pt-[calc(0.65rem+env(safe-area-inset-top))] pb-6 pointer-events-none">
+        <div className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-6 pointer-events-none">
           <div className="flex items-center justify-between gap-2">
-            {/* Back button */}
             <button
               type="button"
               onClick={() => {
@@ -290,7 +323,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               <span>Quay lại</span>
             </button>
 
-            {/* Center counter & GPS status pill */}
             <div className="pointer-events-auto flex items-center gap-1.5 min-w-0">
               <span className="px-3 py-1.5 rounded-full bg-black/55 border border-white/20 backdrop-blur-md text-xs font-bold text-white tabular-nums whitespace-nowrap">
                 Ảnh {currentIndex}/{maxPhotos}
@@ -321,7 +353,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               </button>
             </div>
 
-            {/* Right: Switch camera or balanced spacer */}
             <div className="w-[38px] flex justify-end shrink-0">
               {hasMultipleCameras && isStreamReady && (
                 <button
@@ -337,7 +368,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
             </div>
           </div>
 
-          {/* Concise single-line guidance */}
           {isStreamReady && !cameraError && (
             <p className="mt-2 text-center text-[11px] sm:text-xs text-white/85 drop-shadow-xs truncate px-2">
               Chụp rõ kệ trưng bày POSM và bảng hiệu cửa hàng · Có thể xoay ngang
@@ -345,14 +375,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           )}
         </div>
 
-        {/* Captured Toast Pill */}
-        {justCapturedToast && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-full bg-[#C8161D]/90 text-white text-xs sm:text-sm font-bold shadow-lg backdrop-blur-sm pointer-events-none">
-            {justCapturedToast}
-          </div>
-        )}
-
-        {/* Framing guide corners — positioned cleanly inside safe margins */}
+        {/* Framing guide corners */}
         {isStreamReady && !cameraError && (
           <div className="pointer-events-none absolute top-[84px] bottom-[122px] left-5 right-5 sm:left-10 sm:right-10 landscape:top-[68px] landscape:bottom-[104px] rounded-xl">
             <span className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-white/70 rounded-tl-lg" />
@@ -362,53 +385,51 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           </div>
         )}
 
-        {/* Live Compact Timemark Preview Overlay (Bottom-Left, hidden when camera error card is displayed) */}
+        {/* Live Compact Timemark Preview Overlay (Bottom-Left) */}
         {!cameraError && (
-        <div
-          aria-label="Xem trước Timemark"
-          className="pointer-events-none absolute left-3 bottom-3 z-20 max-w-[min(92%,360px)] rounded-xl overflow-hidden bg-[#0E0C0C]/75 border border-white/15 backdrop-blur-md shadow-lg"
-        >
-          <div className="flex">
-            <div className="w-1 bg-[#C8161D] shrink-0" />
-            <div className="px-2.5 py-2 space-y-0.5 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-extrabold text-white tracking-tight tabular-nums whitespace-nowrap">
-                  {formatTimeVN(now)} · {formatDateVN(now)}
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#C8161D] text-[9px] font-bold text-white whitespace-nowrap shrink-0">
-                  HMB POSM · {currentIndex}/{maxPhotos}
-                </span>
-              </div>
+          <div
+            aria-label="Xem trước Timemark"
+            className="pointer-events-none absolute left-3 bottom-3 z-20 max-w-[min(92%,360px)] rounded-xl overflow-hidden bg-[#0E0C0C]/75 border border-white/15 backdrop-blur-md shadow-lg"
+          >
+            <div className="flex">
+              <div className="w-1 bg-[#C8161D] shrink-0" />
+              <div className="px-2.5 py-2 space-y-0.5 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-extrabold text-white tracking-tight tabular-nums whitespace-nowrap">
+                    {formatTimeVN(now)} · {formatDateVN(now)}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#C8161D] text-[9px] font-bold text-white whitespace-nowrap shrink-0">
+                    HMB POSM · {currentIndex}/{maxPhotos}
+                  </span>
+                </div>
 
-              <p className="text-[11px] font-bold text-white leading-tight truncate">
-                {dealer.code} · {dealer.name}
-              </p>
-
-              <p className="text-[10px] text-white/85 leading-tight truncate">
-                {cleanAddress}
-              </p>
-
-              <p className="text-[10px] text-white/85 leading-tight truncate tabular-nums">
-                TDV: {tdvName.trim()} · {sanitizePhone(tdvPhone)} · {period}
-              </p>
-
-              <p
-                className={`text-[10px] leading-tight truncate tabular-nums flex items-center gap-1 ${
-                  gps ? 'text-[#FDE68A]' : 'text-white/70'
-                }`}
-              >
-                <MapPin className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{formatGpsLine(gps, gpsStatus)}</span>
-              </p>
-
-              {generalNote.trim() && (
-                <p className="text-[10px] text-white/80 leading-tight truncate">
-                  Ghi chú: {generalNote.trim()}
+                <p className="text-[11px] font-bold text-white leading-tight truncate">
+                  {dealer.code} · {dealer.name}
                 </p>
-              )}
+
+                <p className="text-[10px] text-white/85 leading-tight truncate">{cleanAddress}</p>
+
+                <p className="text-[10px] text-white/85 leading-tight truncate tabular-nums">
+                  TDV: {tdvName.trim()} · {sanitizePhone(tdvPhone)} · {period}
+                </p>
+
+                <p
+                  className={`text-[10px] leading-tight truncate tabular-nums flex items-center gap-1 ${
+                    gps ? 'text-[#FDE68A]' : 'text-white/70'
+                  }`}
+                >
+                  <MapPin className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{formatGpsLine(gps, gpsStatus)}</span>
+                </p>
+
+                {generalNote.trim() && (
+                  <p className="text-[10px] text-white/80 leading-tight truncate">
+                    Ghi chú: {generalNote.trim()}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
         )}
 
         {/* Camera Error / No Hardware Alert (strictly camera-only, no gallery fallback) */}
@@ -440,8 +461,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         <canvas ref={canvasRef} className="hidden" />
       </div>
 
-      {/* Control Rail: 3-slot balanced deck (Bottom bar in portrait, Right rail in landscape) */}
-      <div className="bg-[#181515] border-t landscape:border-t-0 landscape:border-l border-white/10 px-4 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] landscape:py-5 landscape:px-3 landscape:pr-[calc(0.75rem+env(safe-area-inset-right))] landscape:w-[112px] grid grid-cols-3 landscape:grid-cols-1 landscape:grid-rows-3 items-center shrink-0">
+      {/* Live Camera Control Rail: Bottom deck in portrait, Right rail in landscape */}
+      <div className="bg-[#181515] border-t landscape:border-t-0 landscape:border-l border-white/10 px-4 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] landscape:py-4 landscape:px-2.5 landscape:pr-[max(0.75rem,env(safe-area-inset-right))] landscape:w-[124px] grid grid-cols-3 landscape:grid-cols-1 landscape:grid-rows-3 items-center shrink-0">
         {/* Slot 1: Stacked Thumbnail Preview */}
         <div className="flex items-center justify-start landscape:justify-center">
           {latestPhoto ? (
@@ -452,7 +473,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 onFinishToReview();
               }}
               aria-label={`Xem ${existingPhotos.length} ảnh đã chụp`}
-              className="relative w-12 h-12 rounded-xl overflow-hidden border-2 border-white/75 hover:border-white transition-transform active:scale-95 shrink-0"
+              className="relative w-12 h-12 rounded-xl overflow-hidden border-2 border-white/80 hover:border-white transition-transform active:scale-95 shrink-0"
             >
               <img
                 src={latestPhoto.dataUrl}
@@ -499,13 +520,13 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 stopStream();
                 onFinishToReview();
               }}
-              className="inline-flex items-center justify-center gap-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#C8161D] hover:bg-[#A81117] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1 min-h-[42px] px-3 py-2 rounded-xl bg-[#C8161D] hover:bg-[#A81117] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap max-w-full"
             >
-              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Xem ({existingPhotos.length})</span>
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Xong ({existingPhotos.length})</span>
             </button>
           ) : (
-            <span className="text-[10px] text-white/40 text-right landscape:text-center leading-tight">
+            <span className="text-[10px] text-white/45 text-right landscape:text-center leading-tight">
               Timemark
               <br />
               tự động
@@ -513,6 +534,82 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           )}
         </div>
       </div>
+
+      {/* FULL-SCREEN POST-CAPTURE CONFIRMATION OVERLAY */}
+      {pendingPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận ảnh vừa chụp"
+          className="fixed inset-0 z-[60] h-dvh w-screen bg-black text-white flex flex-col overflow-hidden"
+        >
+          {/* Compact Top Header */}
+          <div className="shrink-0 bg-[#141212] border-b border-white/10 px-4 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2.5 py-1 rounded-full bg-[#C8161D] text-white text-xs font-bold tabular-nums shrink-0">
+                Ảnh {totalIfConfirmed}/{maxPhotos}
+              </span>
+              <span className="text-xs sm:text-sm font-bold text-white truncate">
+                Kiểm tra ảnh vừa chụp
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-[#86EFAC] bg-[#14532D]/60 border border-[#22C55E]/30 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
+              Đã gắn Timemark
+            </span>
+          </div>
+
+          {/* Full Uncropped Photo Preview (100% visible including Timemark) */}
+          <div className="flex-1 min-h-0 bg-black flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+            <img
+              src={pendingPhoto.dataUrl}
+              alt={`Xem lại ảnh ${totalIfConfirmed}`}
+              className="max-w-full max-h-full w-auto h-auto object-contain rounded-lg shadow-2xl"
+            />
+          </div>
+
+          {/* Crystal-Clear Bottom Confirmation Bar: 2-row thumb-friendly on portrait, single row on landscape/desktop */}
+          <div className="shrink-0 bg-[#181515] border-t border-white/12 px-3.5 sm:px-5 pt-3 pb-[max(1.15rem,env(safe-area-inset-bottom))]">
+            <div className="max-w-2xl mx-auto flex flex-col landscape:flex-row sm:flex-row items-stretch landscape:items-center sm:items-center gap-2.5">
+              {/* Primary Confirm CTA (top on mobile portrait, right on landscape/desktop) */}
+              <button
+                type="button"
+                onClick={handleConfirmAndReview}
+                className="order-1 landscape:order-3 sm:order-3 landscape:flex-1 sm:flex-1 min-h-[50px] landscape:min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C8161D] hover:bg-[#A81117] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition-colors active:scale-[0.98]"
+              >
+                <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Xác nhận &amp; Tiếp tục ({totalIfConfirmed} ảnh)</span>
+              </button>
+
+              {/* Secondary actions: Retake & Take More */}
+              <div
+                className={`order-2 landscape:order-1 sm:order-1 grid gap-2.5 landscape:flex sm:flex landscape:items-center sm:items-center ${
+                  canTakeMoreAfterPending ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={handleRetakePending}
+                  className="min-h-[46px] landscape:min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl bg-[#2A2525] hover:bg-[#3A3333] border border-white/15 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Chụp lại</span>
+                </button>
+
+                {canTakeMoreAfterPending && (
+                  <button
+                    type="button"
+                    onClick={handleKeepAndTakeMore}
+                    className="min-h-[46px] landscape:min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/25 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Chụp thêm ({totalIfConfirmed + 1}/{maxPhotos})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 };
