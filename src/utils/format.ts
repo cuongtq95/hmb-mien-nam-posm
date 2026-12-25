@@ -1,0 +1,100 @@
+import { PosmStatus } from '../types/posm';
+
+export const STATUS_STYLES: Record<
+  PosmStatus,
+  { bg: string; text: string; border: string; activeBg: string; activeBorder: string }
+> = {
+  'Chờ duyệt': {
+    bg: 'bg-[#FEF3C7]',
+    text: 'text-[#92400E]',
+    border: 'border-[#FDE68A]',
+    activeBg: 'bg-[#FDE68A]',
+    activeBorder: 'border-[#D97706]',
+  },
+  'Đã thanh toán': {
+    bg: 'bg-[#E0F2FE]',
+    text: 'text-[#075985]',
+    border: 'border-[#BAE6FD]',
+    activeBg: 'bg-[#BAE6FD]',
+    activeBorder: 'border-[#0284C7]',
+  },
+  'Đã đối chiếu bảng hiệu': {
+    bg: 'bg-[#F1F5F9]',
+    text: 'text-[#334155]',
+    border: 'border-[#E2E8F0]',
+    activeBg: 'bg-[#E2E8F0]',
+    activeBorder: 'border-[#64748B]',
+  },
+  'Yêu cầu chụp lại': {
+    bg: 'bg-[#F3E8FF]',
+    text: 'text-[#6B21A8]',
+    border: 'border-[#E9D5FF]',
+    activeBg: 'bg-[#E9D5FF]',
+    activeBorder: 'border-[#9333EA]',
+  },
+  'Đã duyệt': {
+    bg: 'bg-[#DCFCE7]',
+    text: 'text-[#166534]',
+    border: 'border-[#BBF7D0]',
+    activeBg: 'bg-[#BBF7D0]',
+    activeBorder: 'border-[#16A34A]',
+  },
+  'Cần bổ sung': {
+    bg: 'bg-[#FFEDD5]',
+    text: 'text-[#9A3412]',
+    border: 'border-[#FED7AA]',
+    activeBg: 'bg-[#FED7AA]',
+    activeBorder: 'border-[#EA580C]',
+  },
+};
+
+export const STATUS_DISPLAY_ORDER: PosmStatus[] = [
+  'Chờ duyệt',
+  'Đã thanh toán',
+  'Đã đối chiếu bảng hiệu',
+  'Yêu cầu chụp lại',
+  'Đã duyệt',
+  'Cần bổ sung',
+];
+
+export function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+export function sanitizePhone(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+export function isValidVietnamPhone(value: string): boolean {
+  const digits = sanitizePhone(value);
+  return /^0[35789]\d{8}$/.test(digits);
+}
+
+export function formatDateTimeVN(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const year = date.getFullYear();
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  const seconds = pad(date.getSeconds());
+  return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+}
+
+export function generateSubmissionId(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
+    now.getHours()
+  )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `HMB-${stamp}-${rand}`;
+}

@@ -1,0 +1,70 @@
+export type PosmStatus =
+  | 'Chờ duyệt'
+  | 'Đã duyệt'
+  | 'Đã thanh toán'
+  | 'Đã đối chiếu bảng hiệu'
+  | 'Yêu cầu chụp lại'
+  | 'Cần bổ sung';
+
+export type MainTab = 'nghiem-thu' | 'tra-cuu';
+export type LookupMode = 'dealer' | 'phone';
+export type CaptureStage = 'form' | 'camera' | 'review' | 'success';
+
+export interface Dealer {
+  code: string;
+  name: string;
+  province: string;
+  district: string;
+  region: string;
+  address: string;
+}
+
+export interface CapturedPhoto {
+  id: string;
+  dataUrl: string;
+  capturedAt: string; // ISO string
+  note: string;
+  width: number;
+  height: number;
+}
+
+export interface SubmissionPhotoRef {
+  id: string;
+  note?: string;
+  capturedAt?: string;
+  url?: string; // Remote Google Drive URL or local IndexedDB key reference
+  localKey?: string;
+}
+
+export interface PosmSubmission {
+  id: string;
+  period: string;
+  dealerCode: string;
+  dealerName: string;
+  dealerProvince: string;
+  dealerDistrict: string;
+  dealerAddress: string;
+  tdvName: string;
+  tdvPhone: string;
+  note: string;
+  status: PosmStatus;
+  reviewNote?: string;
+  submittedAt: string; // ISO string
+  photoCount: number;
+  photos: SubmissionPhotoRef[];
+  isLocalOnly?: boolean;
+}
+
+export interface SubmitPosmPayload {
+  period: string;
+  dealer: Dealer;
+  tdvName: string;
+  tdvPhone: string;
+  note: string;
+  photos: CapturedPhoto[];
+}
+
+export interface TdvProfile {
+  name: string;
+  phone: string;
+}

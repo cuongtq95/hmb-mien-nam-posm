@@ -1,0 +1,326 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Header } from './components/Header';
+import { AcceptanceForm } from './components/AcceptanceForm';
+import { CameraCapture } from './components/CameraCapture';
+import { PhotoReviewScreen, SubmitSuccessScreen } from './components/PhotoReviewScreen';
+import { LookupView } from './components/LookupView';
+import { LocalHistoryModal } from './components/LocalHistoryModal';
+import { PhotoLightboxModal } from './components/PhotoLightboxModal';
+import {
+  CapturedPhoto,
+  CaptureStage,
+  Dealer,
+  LookupMode,
+  MainTab,
+  PosmSubmission,
+} from './types/posm';
+import { DEFAULT_PERIOD } from './data/sampleData';
+import {
+  fetchDealers,
+  isDemoMode,
+  lookupSubmissionsByDealer,
+  lookupSubmissionsByPhone,
+  submitPosmReport,
+} from './services/posmApi';
+import {
+  getLocalSubmissions,
+  getSavedTdvProfile,
+  saveTdvProfile,
+} from './services/localStorageDb';
+
+export function App() {
+  const demoMode = isDemoMode();
+
+  const [activeTab, setActiveTab] = useState<MainTab>('nghiem-thu');
+  const [captureStage, setCaptureStage] = useState<CaptureStage>('form');
+
+  // Dealers catalog
+  const [dealers, setDealers] = useState<Dealer[]>([]);
+  const [isLoadingDealers, setIsLoadingDealers] = useState(true);
+  const [dealerError, setDealerError] = useState<string | null>(null);
+
+  // Acceptance form state
+  const [selectedDealer, setSelectedDealer] = useState<Dealer | null>(null);
+  const [tdvName, setTdvName] = useState<string>(() => getSavedTdvProfile().name);
+  const [tdvPhone, setTdvPhone] = useState<string>(() => getSavedTdvProfile().phone);
+  const [note, setNote] = useState<string>('');
+  const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [lastSubmitted, setLastSubmitted] = useState<PosmSubmission | null>(null);
+
+  // Local history & lightbox
+  const [localHistory, setLocalHistory] = useState<PosmSubmission[]>(() => getLocalSubmissions());
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [lightboxSubmission, setLightboxSubmission] = useState<PosmSubmission | null>(null);
+
+  // Deep-link state into Lookup tab
+  const [lookupInitialMode, setLookupInitialMode] = useState<LookupMode>('dealer');
+  const [lookupInitialDealer, setLookupInitialDealer] = useState<Dealer | null>(null);
+  const [lookupInitialPhone, setLookupInitialPhone] = useState<string>('');
+
+  const loadDealers = useCallback(async () => {
+    setIsLoadingDealers(true);
+    setDealerError(null);
+    try {
+      const list = await fetchDealers();
+      setDealers(list);
+    } catch (err) {
+      setDealerError(err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
+    } finally {
+      setIsLoadingDealers(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDealers();
+  }, [loadDealers]);
+
+  // Persist TDV name/phone convenience defaults
+  useEffect(() => {
+    saveTdvProfile({ name: tdvName, phone: tdvPhone });
+  }, [tdvName, tdvPhone]);
+
+  const handleCapturePhoto = (photo: CapturedPhoto) => {
+    setCapturedPhotos((prev) => {
+      const next = [...prev, photo];
+      if (next.length >= 3) {
+        setCaptureStage('review');
+      }
+      return next;
+    });
+  };
+
+  const handleUpdatePhotoNote = (photoId: string, photoNote: string) => {
+    setCapturedPhotos((prev) =>
+      prev.map((p) => (p.id === photoId ? { ...p, note: photoNote } : p))
+    );
+  };
+
+  const handleRemovePhoto = (photoId: string) => {
+    setCapturedPhotos((prev) => {
+      const next = prev.filter((p) => p.id !== photoId);
+      if (next.length === 0) {
+        setCaptureStage('form');
+      }
+      return next;
+    });
+  };
+
+  const handleSubmitReport = async () => {
+    if (!selectedDealer || capturedPhotos.length === 0) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const submission = await submitPosmReport({
+        period: DEFAULT_PERIOD,
+        dealer: selectedDealer,
+        tdvName,
+        tdvPhone,
+        note,
+        photos: capturedPhotos,
+      });
+      setLastSubmitted(submission);
+      setLocalHistory(getLocalSubmissions());
+      setCapturedPhotos([]);
+      setNote('');
+      setCaptureStage('success');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gửi phiếu thất bại. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRetakeFromLookup = (dealer: Dealer | null) => {
+    if (dealer) {
+      setSelectedDealer(dealer);
+    }
+    setCapturedPhotos([]);
+    setSubmitError(null);
+    setCaptureStage('form');
+    setActiveTab('nghiem-thu');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleJumpToDealerLookup = (submission: PosmSubmission) => {
+    const matched = dealers.find((d) => d.code === submission.dealerCode) ?? {
+      code: submission.dealerCode,
+      name: submission.dealerName,
+      province: submission.dealerProvince,
+      district: submission.dealerDistrict,
+      region: '',
+      address: submission.dealerAddress,
+    };
+    setLookupInitialMode('dealer');
+    setLookupInitialDealer(matched);
+    setLookupInitialPhone('');
+    setActiveTab('tra-cuu');
+  };
+
+  // Full-screen Camera Mode replaces chrome cleanly (identical to Ferrolip POSM)
+  if (activeTab === 'nghiem-thu' && captureStage === 'camera') {
+    return (
+      <CameraCapture
+        existingPhotos={capturedPhotos}
+        maxPhotos={3}
+        onCapturePhoto={handleCapturePhoto}
+        onBack={() => {
+          if (capturedPhotos.length > 0) {
+            setCaptureStage('review');
+          } else {
+            setCaptureStage('form');
+          }
+        }}
+        onFinishToReview={() => setCaptureStage('review')}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
+      <Header
+        demoMode={demoMode}
+        localHistoryCount={localHistory.length}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+      />
+
+      {/* Primary Tab Navigation */}
+      <nav className="max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3">
+        <div
+          role="tablist"
+          aria-label="Nghiệm thu POSM"
+          className="flex items-center gap-1 border-b border-[#EAE0E0]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'nghiem-thu'}
+            onClick={() => setActiveTab('nghiem-thu')}
+            className={`relative px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
+              activeTab === 'nghiem-thu'
+                ? 'text-[#C8161D]'
+                : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
+            }`}
+          >
+            Nghiệm thu
+            {activeTab === 'nghiem-thu' && (
+              <span
+                aria-hidden="true"
+                className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#C8161D]"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'tra-cuu'}
+            onClick={() => setActiveTab('tra-cuu')}
+            className={`relative px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
+              activeTab === 'tra-cuu'
+                ? 'text-[#C8161D]'
+                : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
+            }`}
+          >
+            Tra cứu
+            {activeTab === 'tra-cuu' && (
+              <span
+                aria-hidden="true"
+                className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#C8161D]"
+              />
+            )}
+          </button>
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+        {activeTab === 'nghiem-thu' && captureStage === 'form' && (
+          <AcceptanceForm
+            dealers={dealers}
+            isLoadingDealers={isLoadingDealers}
+            dealerError={dealerError}
+            selectedDealer={selectedDealer}
+            tdvName={tdvName}
+            tdvPhone={tdvPhone}
+            note={note}
+            period={DEFAULT_PERIOD}
+            onSelectDealer={setSelectedDealer}
+            onReloadDealers={loadDealers}
+            onChangeTdvName={setTdvName}
+            onChangeTdvPhone={setTdvPhone}
+            onChangeNote={setNote}
+            onOpenCamera={() => setCaptureStage('camera')}
+          />
+        )}
+
+        {activeTab === 'nghiem-thu' && captureStage === 'review' && selectedDealer && (
+          <PhotoReviewScreen
+            dealer={selectedDealer}
+            tdvName={tdvName}
+            tdvPhone={tdvPhone}
+            note={note}
+            period={DEFAULT_PERIOD}
+            photos={capturedPhotos}
+            isSubmitting={isSubmitting}
+            submitError={submitError}
+            onUpdatePhotoNote={handleUpdatePhotoNote}
+            onRemovePhoto={handleRemovePhoto}
+            onCaptureMore={() => setCaptureStage('camera')}
+            onBackToForm={() => setCaptureStage('form')}
+            onSubmit={handleSubmitReport}
+          />
+        )}
+
+        {activeTab === 'nghiem-thu' && captureStage === 'success' && lastSubmitted && (
+          <SubmitSuccessScreen
+            submission={lastSubmitted}
+            onGoToLookup={() => handleJumpToDealerLookup(lastSubmitted)}
+            onStartNew={() => {
+              setSelectedDealer(null);
+              setLastSubmitted(null);
+              setCapturedPhotos([]);
+              setCaptureStage('form');
+            }}
+          />
+        )}
+
+        {activeTab === 'tra-cuu' && (
+          <LookupView
+            dealers={dealers}
+            demoMode={demoMode}
+            initialMode={lookupInitialMode}
+            initialDealer={lookupInitialDealer}
+            initialPhone={lookupInitialPhone}
+            onLookupByDealer={lookupSubmissionsByDealer}
+            onLookupByPhone={lookupSubmissionsByPhone}
+            onRetakeForDealer={handleRetakeFromLookup}
+            onPreviewSubmissionPhotos={setLightboxSubmission}
+          />
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="py-6 px-4 text-center text-xs text-[#8C7B7B]">
+        Hệ thống nghiệm thu trưng bày POSM · HMB Miền Nam
+      </footer>
+
+      {/* Modals */}
+      <LocalHistoryModal
+        isOpen={isHistoryOpen}
+        submissions={localHistory}
+        onClose={() => setIsHistoryOpen(false)}
+        onInspectInLookup={handleJumpToDealerLookup}
+        onPreviewPhotos={setLightboxSubmission}
+      />
+
+      <PhotoLightboxModal
+        submission={lightboxSubmission}
+        onClose={() => setLightboxSubmission(null)}
+      />
+    </div>
+  );
+}
+
+export default App;

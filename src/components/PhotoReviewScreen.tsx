@@ -1,0 +1,281 @@
+import React from 'react';
+import {
+  Camera,
+  Trash2,
+  Send,
+  ArrowLeft,
+  Store,
+  User,
+  CheckCircle2,
+  Search,
+  Plus,
+  Loader2,
+} from 'lucide-react';
+import { CapturedPhoto, Dealer, PosmSubmission } from '../types/posm';
+import { formatDateTimeVN } from '../utils/format';
+import { StatusBadge } from './StatusBadge';
+
+interface PhotoReviewScreenProps {
+  dealer: Dealer;
+  tdvName: string;
+  tdvPhone: string;
+  note: string;
+  period: string;
+  photos: CapturedPhoto[];
+  isSubmitting: boolean;
+  submitError: string | null;
+  onUpdatePhotoNote: (photoId: string, note: string) => void;
+  onRemovePhoto: (photoId: string) => void;
+  onCaptureMore: () => void;
+  onBackToForm: () => void;
+  onSubmit: () => void;
+}
+
+export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
+  dealer,
+  tdvName,
+  tdvPhone,
+  note,
+  period,
+  photos,
+  isSubmitting,
+  submitError,
+  onUpdatePhotoNote,
+  onRemovePhoto,
+  onCaptureMore,
+  onBackToForm,
+  onSubmit,
+}) => {
+  const canAddMore = photos.length < 3;
+
+  return (
+    <section aria-labelledby="review-heading" className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBackToForm}
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5E5050] hover:text-[#1F1A1A]"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Sửa thông tin</span>
+        </button>
+
+        <span className="text-xs font-semibold text-[#7A6B6B] tabular-nums">
+          Đã chụp {photos.length}/3 ảnh
+        </span>
+      </div>
+
+      <h1
+        id="review-heading"
+        className="text-2xl sm:text-[28px] font-extrabold text-[#1F1A1A] tracking-tight"
+      >
+        Kiểm tra ảnh trước khi gửi
+      </h1>
+
+      {/* Compact info summary */}
+      <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div className="flex items-start gap-2.5">
+          <Store className="w-4 h-4 text-[#C8161D] mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-bold text-[#1F1A1A] truncate">
+              {dealer.name} <span className="text-[#C8161D] font-semibold">({dealer.code})</span>
+            </p>
+            <p className="text-xs text-[#6B5E5E]">
+              {dealer.province} · {dealer.district} · {period}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2.5">
+          <User className="w-4 h-4 text-[#C8161D] mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-semibold text-[#1F1A1A]">
+              {tdvName} · <span className="tabular-nums">{tdvPhone}</span>
+            </p>
+            {note && <p className="text-xs text-[#6B5E5E] truncate">Ghi chú: {note}</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* Captured photos list */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {photos.map((photo, index) => (
+          <div
+            key={photo.id}
+            className="bg-white rounded-2xl border border-[#EAE0E0] overflow-hidden flex flex-col shadow-[0_1px_3px_rgba(24,16,16,0.04)]"
+          >
+            <div className="relative aspect-[4/3] bg-black">
+              <img
+                src={photo.dataUrl}
+                alt={`Ảnh nghiệm thu ${index + 1}`}
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-xs font-bold">
+                Ảnh {index + 1}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemovePhoto(photo.id)}
+                disabled={isSubmitting}
+                aria-label={`Xóa ảnh ${index + 1}`}
+                className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/65 hover:bg-[#C8161D] text-white transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
+              <p className="text-[11px] text-[#7D6E6E] tabular-nums">
+                Chụp lúc {formatDateTimeVN(photo.capturedAt)}
+              </p>
+              <input
+                type="text"
+                value={photo.note}
+                onChange={(e) => onUpdatePhotoNote(photo.id, e.target.value)}
+                disabled={isSubmitting}
+                placeholder="Ghi chú ảnh (VD: Kệ trưng bày, Bảng hiệu)"
+                className="w-full px-2.5 py-2 rounded-lg border border-[#E5DADA] text-xs text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D]"
+              />
+            </div>
+          </div>
+        ))}
+
+        {canAddMore && (
+          <button
+            type="button"
+            onClick={onCaptureMore}
+            disabled={isSubmitting}
+            className="min-h-[210px] rounded-2xl border-2 border-dashed border-[#DFC7C8] bg-[#FFF9F9] hover:bg-[#FFF2F2] text-[#B8141B] flex flex-col items-center justify-center gap-2 p-4 transition-colors"
+          >
+            <span className="w-11 h-11 rounded-full bg-white border border-[#F4C7C9] flex items-center justify-center">
+              <Plus className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <span className="text-sm font-bold">Chụp thêm ảnh</span>
+            <span className="text-xs text-[#7D6E6E]">
+              Còn tối đa {3 - photos.length} ảnh (chụp bảng hiệu nếu cần)
+            </span>
+          </button>
+        )}
+      </div>
+
+      {submitError && (
+        <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-sm text-[#991B1B]">
+          {submitError}
+        </div>
+      )}
+
+      {/* Action Buttons */}
+      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+        {canAddMore && (
+          <button
+            type="button"
+            onClick={onCaptureMore}
+            disabled={isSubmitting}
+            className="min-h-[48px] px-4 py-3 rounded-2xl bg-white hover:bg-[#FFF5F5] border border-[#C8161D] text-[#C8161D] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <Camera className="w-4 h-4" aria-hidden="true" />
+            <span>Chụp thêm ảnh</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onSubmit}
+          disabled={isSubmitting || photos.length === 0}
+          className="flex-1 min-h-[50px] px-5 py-3 rounded-2xl bg-[#C8161D] hover:bg-[#A81117] disabled:bg-[#E7D4D5] disabled:text-[#9A7E7F] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+              <span>Đang gửi nghiệm thu...</span>
+            </>
+          ) : (
+            <>
+              <Send className="w-4 h-4" aria-hidden="true" />
+              <span>Gửi nghiệm thu ({photos.length} ảnh)</span>
+            </>
+          )}
+        </button>
+      </div>
+    </section>
+  );
+};
+
+interface SubmitSuccessScreenProps {
+  submission: PosmSubmission;
+  onGoToLookup: () => void;
+  onStartNew: () => void;
+}
+
+export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
+  submission,
+  onGoToLookup,
+  onStartNew,
+}) => {
+  return (
+    <section className="bg-white rounded-2xl border border-[#EAE0E0] shadow-sm p-6 sm:p-8 text-center space-y-5 max-w-xl mx-auto">
+      <div className="w-14 h-14 rounded-full bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
+        <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
+      </div>
+
+      <div className="space-y-1.5">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F1A1A]">
+          Đã gửi nghiệm thu thành công
+        </h1>
+        <p className="text-sm text-[#6B5E5E]">
+          Phiếu đã được lưu vào hệ thống và lịch sử trên thiết bị này.
+        </p>
+      </div>
+
+      <div className="rounded-xl bg-[#FAF7F7] border border-[#ECE2E2] p-4 text-left space-y-2 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#7A6B6B]">Mã phiếu</span>
+          <span className="font-bold text-[#1F1A1A] tabular-nums">{submission.id}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#7A6B6B]">Đại lý</span>
+          <span className="font-semibold text-[#1F1A1A] text-right">
+            {submission.dealerName} ({submission.dealerCode})
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#7A6B6B]">Thời gian gửi</span>
+          <span className="font-medium text-[#1F1A1A] tabular-nums">
+            {formatDateTimeVN(submission.submittedAt)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#7A6B6B]">Số ảnh đính kèm</span>
+          <span className="font-semibold text-[#1F1A1A] tabular-nums">
+            {submission.photoCount} ảnh
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[#7A6B6B]">Trạng thái</span>
+          <StatusBadge status={submission.status} />
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3 pt-1">
+        <button
+          type="button"
+          onClick={onGoToLookup}
+          className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#FFF5F5] border border-[#C8161D] text-[#C8161D] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+        >
+          <Search className="w-4 h-4" aria-hidden="true" />
+          <span>Xem trong Tra cứu</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onStartNew}
+          className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-[#C8161D] hover:bg-[#A81117] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+        >
+          <Camera className="w-4 h-4" aria-hidden="true" />
+          <span>Nghiệm thu đại lý khác</span>
+        </button>
+      </div>
+    </section>
+  );
+};

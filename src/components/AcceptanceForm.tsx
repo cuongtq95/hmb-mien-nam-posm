@@ -1,0 +1,245 @@
+import React from 'react';
+import { Store, User, RefreshCw, Camera, ArrowRight, Check, Info } from 'lucide-react';
+import { Dealer } from '../types/posm';
+import { DealerCombobox } from './DealerCombobox';
+import { isValidVietnamPhone } from '../utils/format';
+
+interface AcceptanceFormProps {
+  dealers: Dealer[];
+  isLoadingDealers: boolean;
+  dealerError: string | null;
+  selectedDealer: Dealer | null;
+  tdvName: string;
+  tdvPhone: string;
+  note: string;
+  period: string;
+  onSelectDealer: (dealer: Dealer | null) => void;
+  onReloadDealers: () => void;
+  onChangeTdvName: (value: string) => void;
+  onChangeTdvPhone: (value: string) => void;
+  onChangeNote: (value: string) => void;
+  onOpenCamera: () => void;
+}
+
+export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
+  dealers,
+  isLoadingDealers,
+  dealerError,
+  selectedDealer,
+  tdvName,
+  tdvPhone,
+  note,
+  period,
+  onSelectDealer,
+  onReloadDealers,
+  onChangeTdvName,
+  onChangeTdvPhone,
+  onChangeNote,
+  onOpenCamera,
+}) => {
+  const isNameValid = tdvName.trim().length >= 2;
+  const isPhoneValid = isValidVietnamPhone(tdvPhone);
+  const canOpenCamera = Boolean(selectedDealer && isNameValid && isPhoneValid);
+
+  return (
+    <section aria-labelledby="acceptance-heading" className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1
+          id="acceptance-heading"
+          className="text-2xl sm:text-[28px] font-extrabold text-[#1F1A1A] tracking-tight"
+        >
+          Thông tin nghiệm thu
+        </h1>
+        <span className="text-xs font-semibold text-[#7A6B6B] bg-white border border-[#EAE0E0] px-2.5 py-1 rounded-lg">
+          Đợt hiện tại: <span className="text-[#1F1A1A]">{period}</span>
+        </span>
+      </div>
+
+      {/* 2-column form cards on desktop, vertical stack on mobile */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        {/* Card 1: Dealer Selection */}
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
+                <Store className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="text-base font-bold text-[#1F1A1A]">Đại lý</h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={onReloadDealers}
+              disabled={isLoadingDealers}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161D] hover:text-[#A81117] disabled:opacity-50 px-2 py-1 rounded-lg hover:bg-[#FFF5F5] transition-colors"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isLoadingDealers ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Tải lại danh sách</span>
+            </button>
+          </div>
+
+          {dealerError && (
+            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2.5 text-xs text-[#991B1B]">
+              {dealerError}
+            </div>
+          )}
+
+          {!selectedDealer ? (
+            <DealerCombobox
+              id="accept-dealer-search"
+              label="Tìm đại lý"
+              required
+              placeholder="Mã, tên hoặc khu vực"
+              dealers={dealers}
+              isLoading={isLoadingDealers}
+              onSelect={(dealer) => onSelectDealer(dealer)}
+            />
+          ) : (
+            <div className="rounded-xl bg-[#FFF8F8] border border-[#F4C7C9] p-3.5 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 w-8 h-8 rounded-lg bg-[#C8161D] text-white flex items-center justify-center shrink-0">
+                  <Store className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="inline-flex items-center gap-1 text-xs font-bold text-[#B8141B] bg-white border border-[#F4C7C9] px-2 py-0.5 rounded-md tabular-nums">
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{selectedDealer.code}</span>
+                  </div>
+                  <p className="font-bold text-[#1F1A1A] text-sm sm:text-base leading-snug">
+                    {selectedDealer.name}
+                  </p>
+                  <p className="text-xs font-medium text-[#6B5E5E]">
+                    {selectedDealer.province} · {selectedDealer.district}
+                  </p>
+                  <p className="text-xs text-[#7D6E6E] leading-relaxed">
+                    {selectedDealer.address}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => onSelectDealer(null)}
+                  className="inline-flex items-center justify-center min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FFF0F0] border border-[#C8161D] text-[#C8161D] text-xs font-semibold transition-colors"
+                >
+                  Đổi đại lý
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Card 2: TDV Information */}
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-4 sm:p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
+              <User className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <h2 className="text-base font-bold text-[#1F1A1A]">Thông tin TDV</h2>
+          </div>
+
+          <div className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="tdv-name-input"
+                className="block text-sm font-semibold text-[#2A2222] mb-1.5"
+              >
+                Họ tên TDV<span className="text-[#C8161D] ml-0.5">*</span>
+              </label>
+              <input
+                id="tdv-name-input"
+                type="text"
+                autoComplete="name"
+                value={tdvName}
+                onChange={(e) => onChangeTdvName(e.target.value)}
+                placeholder="Ví dụ Nguyễn Văn An"
+                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="tdv-phone-input"
+                className="block text-sm font-semibold text-[#2A2222] mb-1.5"
+              >
+                Số điện thoại<span className="text-[#C8161D] ml-0.5">*</span>
+              </label>
+              <input
+                id="tdv-phone-input"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                value={tdvPhone}
+                onChange={(e) => onChangeTdvPhone(e.target.value)}
+                placeholder="Ví dụ 0901234567"
+                className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:ring-2 transition-all tabular-nums ${
+                  tdvPhone.trim().length > 0 && !isPhoneValid
+                    ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/15'
+                    : 'border-[#DFD5D5] focus:border-[#C8161D] focus:ring-[#C8161D]/15'
+                }`}
+              />
+              {tdvPhone.trim().length > 0 && !isPhoneValid && (
+                <p className="mt-1 text-xs text-[#DC2626] font-medium">
+                  Nhập số điện thoại di động Việt Nam gồm 10 chữ số (bắt đầu bằng 03, 05, 07, 08 hoặc 09).
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="tdv-note-input"
+                className="block text-sm font-semibold text-[#2A2222] mb-1.5"
+              >
+                Ghi chú chung <span className="font-normal text-[#7A6B6B]">(không bắt buộc)</span>
+              </label>
+              <textarea
+                id="tdv-note-input"
+                rows={2}
+                value={note}
+                onChange={(e) => onChangeNote(e.target.value)}
+                placeholder="Ví dụ đã đặt standee trước cửa"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Photo Guideline Notice Card */}
+      <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
+        <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-xs sm:text-sm text-[#4F4343] leading-relaxed">
+          Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1–3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
+        </p>
+      </div>
+
+      {/* Primary Action CTA */}
+      <div className="space-y-2 pt-1">
+        <button
+          type="button"
+          onClick={onOpenCamera}
+          disabled={!canOpenCamera}
+          className={`w-full min-h-[52px] px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+            canOpenCamera
+              ? 'bg-[#C8161D] hover:bg-[#A81117] text-white shadow-sm active:scale-[0.99]'
+              : 'bg-[#E7D4D5] text-[#9A7E7F] cursor-not-allowed'
+          }`}
+        >
+          <Camera className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>Mở Camera chụp nghiệm thu</span>
+          <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+
+        {!canOpenCamera && (
+          <p className="text-center text-xs text-[#7D6E6E]">
+            Vui lòng chọn đại lý, nhập họ tên và số điện thoại hợp lệ để mở Camera.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+};
