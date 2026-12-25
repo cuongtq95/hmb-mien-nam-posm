@@ -173,6 +173,7 @@ function doPost(e) {
         id: 'drive_' + file.getId(),
         note: photo.note || '',
         capturedAt: photo.capturedAt || body.submittedAt,
+        gps: photo.gps || '',
         url: directUrl,
       });
     }

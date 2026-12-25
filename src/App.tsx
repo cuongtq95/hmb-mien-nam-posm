@@ -159,9 +159,14 @@ export function App() {
   };
 
   // Full-screen Camera Mode replaces chrome cleanly (identical to Ferrolip POSM)
-  if (activeTab === 'nghiem-thu' && captureStage === 'camera') {
+  if (activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer) {
     return (
       <CameraCapture
+        dealer={selectedDealer}
+        tdvName={tdvName}
+        tdvPhone={tdvPhone}
+        period={DEFAULT_PERIOD}
+        generalNote={note}
         existingPhotos={capturedPhotos}
         maxPhotos={3}
         onCapturePhoto={handleCapturePhoto}

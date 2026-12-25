@@ -1,0 +1,251 @@
+import { Dealer, GpsCoords } from '../types/posm';
+import { sanitizePhone } from './format';
+
+export interface TimemarkMetadata {
+  dealer: Dealer;
+  tdvName: string;
+  tdvPhone: string;
+  period: string;
+  note?: string;
+  photoIndex: number;
+  maxPhotos: number;
+  capturedAt: Date;
+  gps?: GpsCoords | null;
+  gpsStatus: 'locating' | 'ready' | 'denied' | 'unavailable';
+}
+
+export function formatTimeVN(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+export function formatDateVN(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+export function formatGpsLine(
+  gps?: GpsCoords | null,
+  status?: TimemarkMetadata['gpsStatus']
+): string {
+  if (gps) {
+    const lat = gps.latitude.toFixed(5);
+    const lng = gps.longitude.toFixed(5);
+    const acc =
+      typeof gps.accuracy === 'number' && gps.accuracy > 0 && gps.accuracy <= 500
+        ? ` (±${Math.round(gps.accuracy)}m)`
+        : '';
+    return `GPS: ${lat}, ${lng}${acc}`;
+  }
+  if (status === 'locating') return 'GPS: Đang định vị...';
+  if (status === 'denied') return 'GPS: Chưa cấp quyền vị trí';
+  return 'GPS: Không khả dụng';
+}
+
+function truncateTextToWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const ellipsis = '…';
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    const candidate = text.slice(0, mid).trimEnd() + ellipsis;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return text.slice(0, Math.max(0, low)).trimEnd() + ellipsis;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+/**
+ * Vẽ thẻ Timemark nhỏ gọn ở góc dưới bên trái ảnh chụp trên canvas.
+ * Chứa đầy đủ: Thời gian, Đợt, Thương hiệu & Thứ tự ảnh, Đại lý, Địa chỉ, TDV & SĐT, GPS và Ghi chú.
+ */
+export function drawTimemarkOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  meta: TimemarkMetadata
+): void {
+  const shortEdge = Math.min(canvasWidth, canvasHeight);
+  const scale = Math.max(0.65, Math.min(1.35, shortEdge / 960));
+
+  const margin = Math.round(18 * scale);
+  const padX = Math.round(12 * scale);
+  const padY = Math.round(9 * scale);
+  const accentW = Math.max(3, Math.round(4 * scale));
+  const radius = Math.round(10 * scale);
+
+  const fontFamily = '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const timeFontSize = Math.round(16 * scale);
+  const badgeFontSize = Math.round(10.5 * scale);
+  const dealerFontSize = Math.round(13.5 * scale);
+  const infoFontSize = Math.round(11 * scale);
+
+  const isPortrait = canvasHeight > canvasWidth;
+  const maxBoxWidth = Math.min(
+    canvasWidth - margin * 2,
+    Math.round(canvasWidth * (isPortrait ? 0.88 : 0.62))
+  );
+  const contentMaxWidth = maxBoxWidth - padX * 2 - accentW - Math.round(6 * scale);
+
+  const timeText = `${formatTimeVN(meta.capturedAt)} · ${formatDateVN(meta.capturedAt)}`;
+  const badgeText = `HMB POSM · ${meta.photoIndex}/${meta.maxPhotos}`;
+  const dealerLineRaw = `${meta.dealer.code} · ${meta.dealer.name}`;
+  const addressRaw =
+    meta.dealer.address?.trim() || `${meta.dealer.district}, ${meta.dealer.province}`;
+  const tdvLineRaw = `TDV: ${meta.tdvName.trim()} · ${sanitizePhone(meta.tdvPhone)} · ${meta.period}`;
+  const gpsLineRaw = formatGpsLine(meta.gps, meta.gpsStatus);
+  const noteRaw = meta.note?.trim() ? `Ghi chú: ${meta.note.trim()}` : '';
+
+  // Measure lines to fit box width tightly
+  ctx.textBaseline = 'top';
+
+  ctx.font = `700 ${badgeFontSize}px ${fontFamily}`;
+  const badgePadX = Math.round(7 * scale);
+  const badgePadY = Math.round(3 * scale);
+  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + badgePadX * 2;
+  const badgeH = Math.round(badgeFontSize + badgePadY * 2);
+
+  ctx.font = `800 ${timeFontSize}px ${fontFamily}`;
+  const timeW = Math.ceil(ctx.measureText(timeText).width);
+  const row1Gap = Math.round(10 * scale);
+  const row1Width = timeW + row1Gap + badgeW;
+
+  ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
+  const dealerLine = truncateTextToWidth(ctx, dealerLineRaw, contentMaxWidth);
+  const dealerW = Math.ceil(ctx.measureText(dealerLine).width);
+
+  ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
+  const addressLine = truncateTextToWidth(ctx, addressRaw, contentMaxWidth);
+  const addressW = Math.ceil(ctx.measureText(addressLine).width);
+
+  const tdvLine = truncateTextToWidth(ctx, tdvLineRaw, contentMaxWidth);
+  const tdvW = Math.ceil(ctx.measureText(tdvLine).width);
+
+  const gpsLine = truncateTextToWidth(ctx, gpsLineRaw, contentMaxWidth);
+  const gpsW = Math.ceil(ctx.measureText(gpsLine).width);
+
+  const noteLine = noteRaw ? truncateTextToWidth(ctx, noteRaw, contentMaxWidth) : '';
+  const noteW = noteLine ? Math.ceil(ctx.measureText(noteLine).width) : 0;
+
+  const naturalContentW = Math.max(row1Width, dealerW, addressW, tdvW, gpsW, noteW);
+  const finalContentW = Math.min(contentMaxWidth, naturalContentW);
+  const boxW = finalContentW + padX * 2 + accentW + Math.round(6 * scale);
+
+  const row1H = Math.max(Math.round(timeFontSize * 1.2), badgeH);
+  const dealerH = Math.round(dealerFontSize * 1.32);
+  const infoH = Math.round(infoFontSize * 1.38);
+  const gapSmall = Math.round(3 * scale);
+  const gapHeader = Math.round(5 * scale);
+
+  const totalTextH =
+    row1H +
+    gapHeader +
+    dealerH +
+    gapSmall +
+    infoH * 3 +
+    gapSmall * 2 +
+    (noteLine ? gapSmall + infoH : 0);
+
+  const boxH = totalTextH + padY * 2;
+  const boxX = margin;
+  const boxY = canvasHeight - margin - boxH;
+
+  ctx.save();
+
+  // Frosted dark card background
+  drawRoundedRect(ctx, boxX, boxY, boxW, boxH, radius);
+  ctx.fillStyle = 'rgba(14, 12, 12, 0.76)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = Math.max(1, Math.round(1 * scale));
+  ctx.stroke();
+
+  // Left brand red accent bar (clipped cleanly inside card)
+  ctx.save();
+  drawRoundedRect(ctx, boxX, boxY, boxW, boxH, radius);
+  ctx.clip();
+  ctx.fillStyle = '#C8161D';
+  ctx.fillRect(boxX, boxY, accentW, boxH);
+  ctx.restore();
+
+  const textX = boxX + accentW + Math.round(6 * scale) + Math.round(padX * 0.6);
+  let cursorY = boxY + padY;
+
+  // Row 1: Timestamp + Compact HMB POSM Badge
+  ctx.font = `800 ${timeFontSize}px ${fontFamily}`;
+  ctx.fillStyle = '#FFFFFF';
+  const timeTextSafe = truncateTextToWidth(
+    ctx,
+    timeText,
+    Math.max(80, finalContentW - badgeW - row1Gap)
+  );
+  ctx.fillText(timeTextSafe, textX, cursorY + Math.round((row1H - timeFontSize) / 2));
+
+  const badgeX = boxX + boxW - padX - badgeW;
+  const badgeY = cursorY + Math.round((row1H - badgeH) / 2);
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, Math.round(5 * scale));
+  ctx.fillStyle = '#C8161D';
+  ctx.fill();
+
+  ctx.font = `700 ${badgeFontSize}px ${fontFamily}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(badgeText, badgeX + badgePadX, badgeY + badgePadY);
+
+  cursorY += row1H + gapHeader;
+
+  // Row 2: Dealer Code + Name
+  ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(dealerLine, textX, cursorY);
+  cursorY += dealerH + gapSmall;
+
+  // Row 3: Dealer Address
+  ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.fillText(addressLine, textX, cursorY);
+  cursorY += infoH + gapSmall;
+
+  // Row 4: TDV Name · Phone · Period
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.fillText(tdvLine, textX, cursorY);
+  cursorY += infoH + gapSmall;
+
+  // Row 5: GPS Coordinates
+  ctx.fillStyle = meta.gps ? '#FDE68A' : 'rgba(255, 255, 255, 0.72)';
+  ctx.fillText(gpsLine, textX, cursorY);
+
+  // Optional Row 6: General Note
+  if (noteLine) {
+    cursorY += infoH + gapSmall;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.fillText(noteLine, textX, cursorY);
+  }
+
+  ctx.restore();
+}

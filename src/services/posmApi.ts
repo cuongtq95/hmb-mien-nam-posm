@@ -175,6 +175,9 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
       fileName: `${payload.dealer.code}_${id}_${index + 1}.jpg`,
       note: photo.note.trim(),
       capturedAt: photo.capturedAt,
+      gps: photo.gps
+        ? `${photo.gps.latitude.toFixed(5)}, ${photo.gps.longitude.toFixed(5)}`
+        : '',
       dataUrl: photo.dataUrl,
     })),
   });

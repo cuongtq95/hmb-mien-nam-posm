@@ -126,9 +126,16 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
             </div>
 
             <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
-              <p className="text-[11px] text-[#7D6E6E] tabular-nums">
-                Chụp lúc {formatDateTimeVN(photo.capturedAt)}
-              </p>
+              <div className="space-y-0.5">
+                <p className="text-[11px] text-[#7D6E6E] tabular-nums">
+                  Chụp lúc {formatDateTimeVN(photo.capturedAt)}
+                </p>
+                {photo.gps && (
+                  <p className="text-[11px] text-[#6B5E5E] tabular-nums">
+                    GPS: {photo.gps.latitude.toFixed(5)}, {photo.gps.longitude.toFixed(5)}
+                  </p>
+                )}
+              </div>
               <input
                 type="text"
                 value={photo.note}

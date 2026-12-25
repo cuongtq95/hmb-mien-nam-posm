@@ -19,6 +19,12 @@ export interface Dealer {
   address: string;
 }
 
+export interface GpsCoords {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+}
+
 export interface CapturedPhoto {
   id: string;
   dataUrl: string;
@@ -26,6 +32,7 @@ export interface CapturedPhoto {
   note: string;
   width: number;
   height: number;
+  gps?: GpsCoords | null;
 }
 
 export interface SubmissionPhotoRef {
