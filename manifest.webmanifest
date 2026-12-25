@@ -1,0 +1,21 @@
+{
+  "name": "HMB Miền Nam — Nghiệm thu POSM",
+  "short_name": "HMB POSM",
+  "lang": "vi",
+  "display": "standalone",
+  "start_url": "./",
+  "theme_color": "#C8161D",
+  "background_color": "#FAF7F7",
+  "icons": [
+    {
+      "src": "./favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./favicon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
