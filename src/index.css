@@ -24,8 +24,44 @@
   }
 }
 
+/* Keep the document locked until the last overlay closes, including nested photos. */
+html:has(.posm-history, dialog[open]),
+body:has(.posm-history, dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Keep the chevron outside the selected text, including long representative names. */
+.posm-shell select {
+  font-weight: 400;
+  overflow-wrap: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.posm-shell select:not(.posm-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236B5E5E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right .55rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-right: 1.85rem;
+}
+.posm-shell label > select {
+  height: 2.75rem;
+  vertical-align: top;
+}
+@media (forced-colors: active) {
+  .posm-shell select:not(.posm-select) {
+    appearance: auto;
+    background-image: none;
+    padding-right: .25rem;
+  }
 }
 
 select.posm-select {

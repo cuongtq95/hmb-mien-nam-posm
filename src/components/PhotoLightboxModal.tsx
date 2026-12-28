@@ -24,6 +24,10 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
   const [retry, setRetry] = useState(0);
   const [src, setSrc] = useState('');
   const [error, setError] = useState(false);
+  const dealerName = item.dealerName.replace(/\s*\(demo\)\s*$/i, '').trim();
+  const subtitle = [...new Set([item.program, item.period]
+    .flatMap(value => (value || '').normalize('NFC').split('·'))
+    .map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean))].join(' · ');
   const photo = item.photos[index];
   const count = Math.min(3, item.photoCount);
 
@@ -81,16 +85,16 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       className="m-auto w-[96vw] max-w-5xl max-h-[96dvh] rounded-2xl bg-white backdrop:bg-black/80">
       <div className="flex flex-col max-h-[94dvh]">
-        <div className="flex items-center gap-2 p-3">
+        <div className="flex items-center gap-1 px-3 py-2 shrink-0">
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-bold truncate">{item.dealerName} ({item.dealerCode})</h2>
-            <p className="text-xs text-stone-600 truncate">{[item.program,item.period].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')}</p>
+            <h2 className="text-sm font-bold line-clamp-2">{dealerName} <span className="whitespace-nowrap">({item.dealerCode})</span></h2>
+            <p className="text-xs text-stone-600 line-clamp-2">{subtitle}</p>
           </div>
           <button aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className="p-3 disabled:opacity-40"
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
           <button aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
-        <div className="overflow-auto min-h-0 bg-stone-950 text-white">
+        <div className="overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
           {error ? (
             <div className="text-center p-8 text-sm" role="alert">
               <p>Không tải được ảnh {index + 1}. Hãy kiểm tra kết nối hoặc liên hệ người quản lý phiếu.</p>

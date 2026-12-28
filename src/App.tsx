@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useLayoutEffect, useState, useEffect, useCallback } from 'react';
+import { Activity, lazy, Suspense, useRef, useLayoutEffect, useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
 import { AcceptanceForm } from './components/AcceptanceForm';
 import { PhotoReviewScreen, SubmitSuccessScreen } from './components/PhotoReviewScreen';
@@ -48,6 +48,7 @@ export function App() {
   const [brand,setBrand] = useState('');
   const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
+  const [catalogNotice,setCatalogNotice] = useState('');
   const [refreshing, setRefreshing] = useState(true);
   const isLoadingDealers = refreshing && dealers.length === 0;
   const [dealerError, setDealerError] = useState<string | null>(null);
@@ -77,19 +78,25 @@ export function App() {
   const [lookupInitialPhone, setLookupInitialPhone] = useState<string>('');
 
   const loadDealers = useCallback(async (refresh = false) => {
+    setCatalogNotice('');
     setRefreshing(true);
     setDealerError(null);
     try {
       const catalog = await fetchCatalog(refresh);
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
+      if(refresh){
+        const sample = demoMode || (catalog.dealers.length>0 && catalog.dealers.every(d=>/^DEMO\d+$/i.test(d.code)));
+        const time = new Date().toLocaleTimeString('vi-VN',{hour12:false});
+        setCatalogNotice((sample?'Dữ liệu mẫu':'Danh sách đại lý')+' · '+catalog.dealers.length+' điểm bán · Cập nhật lúc '+time);
+      }
     } catch (err) {
       setDealerError(initial ? 'Chưa cập nhật được. Đang dùng danh sách đã lưu trên máy.'
         : err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
     } finally {
       setRefreshing(false);
     }
-  }, [initial]);
+  }, [initial,demoMode]);
 
   useEffect(() => {
     loadDealers();
@@ -272,8 +279,10 @@ export function App() {
     setIsHistoryOpen(false);
     changeDealer(d,row);
   };
+  const [lookupMounted, mountLookup] = useState(false);
   const [historyJump, setHistoryJump] = useState(0);
   const handleJumpToDealerLookup = (submission: PosmSubmission) => {
+    mountLookup(true);
     setHistoryJump(n => n + 1);
     const matched = dealers.find((d) => d.code === submission.dealerCode) ?? {
       code: submission.dealerCode,
@@ -290,8 +299,7 @@ export function App() {
   };
 
   if (!hydrated) return <p role="status" className="p-5 text-center">Đang mở phiên nghiệm thu…</p>;
-  if (activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer) {
-    return (
+  const camera = activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer ? (
         <CameraCapture
           dealer={selectedDealer}
           tdvName={tdvName}
@@ -313,11 +321,11 @@ export function App() {
           }}
           onFinishToReview={() => setCaptureStage('review')}
         />
-    );
-  }
+    ) : null;
 
-  return (
-    <div className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
+  return (<>
+    {camera}
+    <div style={camera ? {display:"none"} : undefined} className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
       <Header
         demoMode={demoMode}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -333,7 +341,7 @@ export function App() {
           {([['nghiem-thu','Chụp ảnh'],['tra-cuu','Tra cứu'],['duyet','Duyệt'],['dashboard','Tiến độ']] as const).map(([key,label])=>
             <button type="button" role="tab" key={key} aria-selected={activeTab===key}
               className={'flex-1 sm:flex-none px-1 sm:px-5 py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
-              onClick={()=>setActiveTab(key)}>{label}</button>)}
+              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}</button>)}
         </div>
       </nav>
 
@@ -355,6 +363,7 @@ export function App() {
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
             refreshing={refreshing}
+            catalogNotice={catalogNotice}
             dealerError={dealerError}
             selectedDealer={selectedDealer}
             tdvName={tdvName}
@@ -408,9 +417,9 @@ export function App() {
           />
         )}
 
-        {activeTab === 'tra-cuu' && (
+        {lookupMounted && <Activity mode={activeTab==='tra-cuu'?'visible':'hidden'}>
           <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
-            <Field dealers={dealers} program="" programs={programs} open={openPhoto} retake={retake}/>
+            <Field dealers={dealers} loadingCatalog={isLoadingDealers} program="" programs={programs} open={openPhoto} retake={retake}/>
             <LookupView retake={retake}
               loadingCatalog={isLoadingDealers}
               key={historyJump}
@@ -426,7 +435,7 @@ export function App() {
               onPreviewSubmissionPhotos={openPhoto}
             />
           </Suspense>
-        )}
+        </Activity>}
         {(activeTab==='duyet'||activeTab==='dashboard')&&<Suspense fallback={<p>Đang mở quản lý…</p>}>
           <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'}/>
         </Suspense>}
@@ -452,7 +461,7 @@ export function App() {
         onClose={() => setLightbox(null)}
       />
     </div>
-  );
+  </>);
 }
 
 export default App;

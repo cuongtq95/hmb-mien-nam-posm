@@ -10,6 +10,7 @@ interface AcceptanceFormProps {
   setKind:(s:string)=>void; setBrand:(s:string)=>void;
   dealers: Dealer[];
   refreshing: boolean;
+  catalogNotice: string;
   isLoadingDealers: boolean;
   dealerError: string | null;
   selectedDealer: Dealer | null;
@@ -32,7 +33,7 @@ interface AcceptanceFormProps {
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   dealers, kind, brand, setKind, setBrand, demoMode,
-  refreshing,
+  refreshing, catalogNotice,
   isLoadingDealers,
   dealerError,
   selectedDealer,
@@ -127,6 +128,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             </button>
           </div>
 
+          {catalogNotice&&!refreshing&&<p role="status" className="text-xs font-medium text-emerald-800">{catalogNotice}</p>}
           {!isLoadingDealers && (!dealerActive || (program && !programs.includes(program))) && (
             <p role="alert" className="text-sm text-red-700">Danh sách đã thay đổi. Vui lòng chọn lại chương trình hoặc đại lý.</p>
           )}
@@ -143,7 +145,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           )}
           {!selectedDealer ? (
             <>
-            {!demoMode&&<Field dealers={dealers} program={program} onSelect={onSelectDealer}/>}
+            {!demoMode&&<Field dealers={dealers} loadingCatalog={isLoadingDealers} onRepChange={onChangeTdvName} program={program} onSelect={onSelectDealer}/>}
             <DealerCombobox
               id="accept-dealer-search"
               label="Hoặc tìm khách hàng trực tiếp"
@@ -172,7 +174,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                   </p>
                   <p className="text-xs text-[#7D6E6E] leading-relaxed">
                     {selectedDealer.address}
-                    {!demoMode&&<strong className="block text-sm text-red-800 mt-2">Phân công cố định · {selectedDealer.region}<br/>{selectedDealer.repName || 'Chưa có TDV'} · {selectedDealer.repCode}</strong>}
+                    {!demoMode&&<strong className="block text-sm text-red-800 mt-2">Phân công cố định · <span className={/\d$/.test(selectedDealer.region || '') ? 'whitespace-nowrap' : 'text-balance'}>{selectedDealer.region}</span><br/>{selectedDealer.repName || 'Chưa có TDV'} · {selectedDealer.repCode}</strong>}
                   </p>
                 </div>
               </div>
@@ -205,18 +207,20 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 htmlFor="tdv-name-input"
                 className="block text-sm font-semibold text-[#2A2222] mb-1.5"
               >
-                Họ tên TDV<span className="text-[#C8161D] ml-0.5">*</span>
+                Họ tên TDV{demoMode&&!hasPhotos&&<span className="text-[#C8161D] ml-0.5">*</span>}
               </label>
               <input
                 id="tdv-name-input"
                 readOnly={hasPhotos||!demoMode}
+                aria-describedby={demoMode ? undefined : "tdv-name-hint"}
                 type="text"
                 autoComplete="name"
                 value={tdvName}
                 onChange={(e) => onChangeTdvName(e.target.value)}
-                placeholder="Tự điền khi chọn khách hàng"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
+                placeholder={demoMode?"Nhập họ tên TDV":"Chưa chọn TDV"}
+                className="read-only:bg-stone-50 read-only:text-stone-600 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
               />
+              {!demoMode&&<p id="tdv-name-hint" className="mt-1 text-xs text-stone-500">Tự điền khi chọn TDV hoặc đại lý.</p>}
             </div>
 
             <div>

@@ -131,7 +131,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="posm-history fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="local-history-title"
@@ -160,7 +160,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-3 sm:p-5 overflow-y-auto space-y-4">
+        <div className="p-3 sm:p-5 min-h-0 overflow-y-auto overscroll-contain space-y-4">
           {!isDemoMode() && (
             <div className="flex items-center gap-2 text-sm font-semibold">
               <button aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>

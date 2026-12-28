@@ -259,7 +259,7 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       <h2 ref={heading} tabIndex={-1} className="font-bold text-lg leading-tight outline-none">{scope.region}</h2>
       <div className="grid sm:grid-cols-2 gap-2">
         <label className="min-w-0 text-xs font-semibold text-stone-600">TDV phụ trách
-          <select className="mt-1 w-full block min-h-11 bg-white rounded-xl px-2 border border-stone-200 text-sm text-stone-900"
+          <select className="mt-1 w-full font-normal min-h-11 bg-white rounded-xl px-2 border border-stone-200 text-sm text-stone-900"
             value={rep} onChange={e=>{setRep(e.target.value);setStatus('Tất cả');setQuery('');setLimit(18)}}>
             <option value="">Tất cả TDV</option>
             {[...reps].map(([code,name])=>code&&<option value={code} key={code}>{name} · {code}</option>)}

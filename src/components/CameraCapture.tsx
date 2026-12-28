@@ -175,6 +175,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   };
 
   useEffect(() => {
+    if (!isStreamReady) return;
     if (!navigator.geolocation) {
       setGpsStatus('unavailable');
       return;
@@ -202,7 +203,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     }
     locate();
     return () => { active = false; window.clearTimeout(timer); };
-  }, [gpsAttempt]);
+  }, [gpsAttempt, isStreamReady]);
 
   const indoor = !!gps && gps.accuracy > 50;
   const elapsed = () => Math.floor(performance.now() - started);
@@ -210,7 +211,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const hint = gpsReady ? indoor
     ? `GPS ±${Math.ceil(gps!.accuracy)} m · Chụp rõ bảng hiệu để đối chiếu`
     : 'Chụp rõ kệ POSM và bảng hiệu cửa hàng'
-    : gpsStatus === 'denied' ? 'Cho phép truy cập vị trí chính xác rồi nhấn GPS để thử lại'
+    : gpsStatus === 'denied' ? 'Cho phép vị trí chính xác cho trang này, rồi nhấn nút định vị để thử lại'
     : gpsStatus === 'unavailable' ? 'Bật định vị và nhấn GPS để thử lại'
     : gps && gps.accuracy > 150 ? `Sai số ±${Math.ceil(gps.accuracy)} m. Cần ≤ 150 m để chụp`
     : indoor && !indoorAllowed ? `GPS ±${Math.ceil(gps!.accuracy)} m · Đợi thêm ${Math.max(1, Math.ceil((5000 - elapsed()) / 1000))} giây`
@@ -259,9 +260,24 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
 
       streamRef.current = stream;
 
+      stream.getTracks().forEach(track => track.onended = () => {
+        if (reqId !== cameraReqIdRef.current) return;
+        stopStream();
+        setCameraError('Camera bị gián đoạn. Nhấn Thử lại để mở lại camera.');
+      });
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        let timeout: number | undefined;
+        try {
+          await Promise.race([
+            videoRef.current.play(),
+            new Promise<never>((_, reject) => {
+              timeout = window.setTimeout(() => reject(new DOMException('Camera timeout', 'AbortError')), 12000);
+            }),
+          ]);
+        } finally {
+          window.clearTimeout(timeout);
+        }
       }
 
       if (reqId !== cameraReqIdRef.current) {
@@ -270,10 +286,15 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       }
 
       setCameraError(null);
+      setGps(null);
+      setGpsStatus('locating');
+      setIndoorAllowed(false);
+      setStarted(performance.now());
       setIsStreamReady(true);
 
       if (navigator.mediaDevices.enumerateDevices) {
-        const devices = await navigator.mediaDevices.enumerateDevices();
+        // Some mobile browsers allow capture while restricting device discovery.
+        const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
         if (reqId === cameraReqIdRef.current) {
           const videoInputs = devices.filter((d) => d.kind === 'videoinput');
           setHasMultipleCameras(videoInputs.length > 1);
@@ -282,12 +303,16 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     } catch (err) {
       if (reqId !== cameraReqIdRef.current) return;
       const errorName = err instanceof DOMException ? err.name : '';
-      if (errorName === 'AbortError') return;
+      stopStream();
+      if (errorName === 'AbortError') {
+        setCameraError('Camera bị gián đoạn. Nhấn Thử lại để mở lại camera.');
+        return;
+      }
       if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
         setCameraError('Không tìm thấy camera trên thiết bị.');
-      } else if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+      } else if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
         setCameraError(
-          'Chưa được cấp quyền truy cập camera. Vui lòng bật quyền camera trong cài đặt trình duyệt.'
+          'Chưa được cấp quyền camera. Cho phép trang này dùng camera trong cài đặt trình duyệt, rồi nhấn Thử lại.'
         );
       } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
         setCameraError(
@@ -297,7 +322,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         setCameraError('Không thể khởi động camera trên thiết bị này.');
       }
     }
-  }, [facingMode]);
+  }, [facingMode, stopStream]);
 
   useEffect(() => {
     startCamera();
@@ -441,7 +466,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               <button
                 type="button"
                 onClick={requestGps}
-                title="Cập nhật tọa độ GPS"
+                aria-label="Cập nhật tọa độ GPS" title="Cập nhật tọa độ GPS"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-semibold whitespace-nowrap transition-colors"
               >
                 <span
@@ -756,7 +781,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 <button
                   type="button"
                   onClick={requestGps}
-                  title="Cập nhật tọa độ GPS"
+                  aria-label="Cập nhật tọa độ GPS" title="Cập nhật tọa độ GPS"
                   className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/85"
                 >
                   <span

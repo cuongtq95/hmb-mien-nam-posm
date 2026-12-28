@@ -79,7 +79,17 @@ export function savedCatalog(): Catalog | null {
 }
 
 export function fetchCatalog(refresh = false) {
-  return pendingCatalog ??= loadCatalog(refresh).finally(() => { pendingCatalog = undefined; });
+  if (!pendingCatalog) {
+    let timer: number;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error('Tải danh sách quá lâu. Vui lòng thử lại.')), 24000);
+    });
+    pendingCatalog = Promise.race([loadCatalog(refresh), timeout]).finally(() => {
+      window.clearTimeout(timer);
+      pendingCatalog = undefined;
+    });
+  }
+  return pendingCatalog;
 }
 
 async function loadCatalog(refresh: boolean): Promise<Catalog> {
@@ -194,7 +204,6 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
   );
 
   if (isDemoMode()) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
     const { SAMPLE_SUBMISSIONS } = await import('../data/sampleData');
     const sampleMatches = SAMPLE_SUBMISSIONS.filter(
       (s) => s.dealerCode.trim().toUpperCase() === normalizedCode
@@ -224,7 +233,6 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
   );
 
   if (isDemoMode()) {
-    await new Promise((resolve) => setTimeout(resolve, 180));
     const { SAMPLE_SUBMISSIONS } = await import('../data/sampleData');
     const sampleMatches = SAMPLE_SUBMISSIONS.filter(
       (s) => sanitizePhone(s.tdvPhone) === cleanPhone

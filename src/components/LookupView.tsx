@@ -23,6 +23,18 @@ import {
   normalizeLookupPhone,
 } from '../utils/format';
 
+function ReportHeading({item}:{item:PosmSubmission}) {
+  return <div className="space-y-1">
+    <div className="flex items-center gap-1.5">
+      <span title={item.id} className="min-w-0 truncate text-[11px] min-[375px]:text-xs sm:text-sm tracking-tight font-semibold tabular-nums">{item.id}</span>
+      <StatusBadge status={item.status} className="shrink-0 max-sm:text-[10px] max-sm:px-1.5"/>
+    </div>
+    <p className="text-xs font-medium text-stone-600 tabular-nums">
+      {item.submittedAt ? formatDateTimeVN(item.submittedAt).slice(0,16) : item.period} · {item.photoCount} ảnh
+    </p>
+  </div>
+}
+
 function captureMonth(date: Date) {
   const [, month, year] = formatDateVN(date).split('/');
   return year + '-' + month;
@@ -84,7 +96,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   // Mode 1: By dealer
   const [selectedDealer, setSelectedDealer] = useState<Dealer | null>(initialDealer);
   const [dealerResults, setDealerResults] = useState<PosmSubmission[]>([]);
-  const [isLoadingDealer, setIsLoadingDealer] = useState(false);
+  const [isLoadingDealer, setIsLoadingDealer] = useState(Boolean(initialDealer));
   const [dealerError, setDealerError] = useState<string | null>(null);
 
   // Mode 2: By TDV phone
@@ -194,25 +206,15 @@ export const LookupView: React.FC<LookupViewProps> = ({
     document.addEventListener('visibilitychange',refresh);
     return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   },[mode,selectedDealer,searchedPhone,onLookupByDealer,onLookupByPhone]);
-  // Sync external navigation into LookupView (e.g., from SubmitSuccess or LocalHistory)
+  // Explicit jumps remount this view via historyJump. Restoring a hidden tab must
+  // not reset a later selection or switch the user back to the original mode.
+  const initialized = React.useRef(false);
   useEffect(() => {
-    if (initialMode) setMode(initialMode);
-  }, [initialMode]);
-
-  useEffect(() => {
-    if (initialDealer) {
-      fetchDealerHistory(initialDealer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialDealer?.code]);
-
-  useEffect(() => {
-    if (initialPhone && initialMode === 'phone') {
-      setPhoneInput(initialPhone);
-      fetchPhoneHistory(initialPhone);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPhone, initialMode]);
+    if (initialized.current) return;
+    initialized.current = true;
+    if (initialMode === 'phone' && initialPhone) fetchPhoneHistory(initialPhone);
+    else if (initialDealer) fetchDealerHistory(initialDealer);
+  }, [initialDealer, initialPhone, initialMode]);
 
   // Mode 1: Group dealer submissions by period
   const dealerGroupedByPeriod = useMemo(() => {
@@ -489,8 +491,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
               {/* History section header */}
               <div className="flex items-center justify-between gap-2 pt-1">
                 <h3 className="text-sm sm:text-base font-bold text-[#1F1A1A]">
-                  Lịch sử nghiệm thu ·{' '}
-                  <span className="text-[#C8161D] tabular-nums">{filteredDealerResults.length} phiếu</span>
+                  Lịch sử nghiệm thu
+                  {!isLoadingDealer&&!dealerError&&<span className="text-[#C8161D] tabular-nums"> · {filteredDealerResults.length} phiếu</span>}
                 </h3>
 
                 <button
@@ -514,10 +516,12 @@ export const LookupView: React.FC<LookupViewProps> = ({
               )}
 
               {isLoadingDealer ? (
-                <div className="bg-white rounded-2xl border border-[#EAE0E0] p-8 text-center text-sm text-[#7A6B6B]">
-                  Đang tải lịch sử nghiệm thu...
+                <div role="status" aria-label="Đang tải phiếu" className="motion-safe:animate-pulse bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+                  <div className="h-4 w-2/3 rounded bg-stone-200"/>
+                  <div className="h-3 w-1/2 rounded bg-stone-100"/>
+                  <div className="h-14 w-20 rounded bg-stone-100"/>
                 </div>
-              ) : dealerGroupedByPeriod.length === 0 ? (
+              ) : dealerError ? null : dealerGroupedByPeriod.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-[#EAE0E0] p-8 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#3A3030]">
                     {program || month ? 'Không có phiếu phù hợp với bộ lọc đã chọn.' : 'Chưa có phiếu nghiệm thu nào cho đại lý này.'}
@@ -546,25 +550,11 @@ export const LookupView: React.FC<LookupViewProps> = ({
                           return (
                             <li
                               key={item.id}
-                              className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              className="px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
                             >
                               <div className="space-y-1 min-w-0">
-                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                  <span className="text-sm font-semibold text-[#1F1A1A] tabular-nums">
-                                    {item.id}
-                                    <span className="block text-xs font-medium text-stone-600">
-                                      {item.submittedAt ? formatDateTimeVN(item.submittedAt).slice(0, 16) : item.period}
-                                    </span>
-                                  </span>
-                                  <span className="text-xs text-[#7D6E6E]">
-                                    {item.tdvName && 'TDV: ' + item.tdvName}
-                                  </span>
-                                  {item.photoCount > 0 && (
-                                    <span className="text-xs text-[#7D6E6E] tabular-nums">
-                                      · {item.photoCount} ảnh
-                                    </span>
-                                  )}
-                                </div>
+                                <ReportHeading item={item}/>
+                                {item.tdvName&&<p className="text-xs text-stone-500">TDV · {item.tdvName}</p>}
                                 {item.program && <p className="text-xs font-semibold text-[#C8161D]">{item.program}</p>}
                                 {item.note && (
                                   <p className="text-xs text-[#6B5E5E] leading-relaxed">
@@ -584,7 +574,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                 {hasViewablePhotos && (
                                   <PhotoStrip item={item} onOpen={onPreviewSubmissionPhotos} />
                                 )}
-                                <StatusBadge status={item.status} />
                               </div>
                             </li>
                           );
@@ -902,12 +891,10 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                           return (
                                             <li
                                               key={sub.id}
-                                              className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                              className="px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2"
                                             >
                                               <div className="space-y-0.5 min-w-0">
-                                                <p className="text-sm font-medium text-[#2A2222] tabular-nums">
-                                                  {formatDateTimeVN(sub.submittedAt)} · {sub.photoCount} ảnh
-                                                </p>
+                                                <ReportHeading item={sub}/>
                                                 {sub.program && <p className="text-xs font-semibold text-[#C8161D]">{sub.program}</p>}
                                                 {sub.note && (
                                                   <p className="text-xs text-[#6B5E5E]">
@@ -925,7 +912,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                 {hasPhotos && (
                                                   <PhotoStrip item={sub} onOpen={onPreviewSubmissionPhotos} />
                                                 )}
-                                                <StatusBadge status={sub.status} />
                                               </div>
                                             </li>
                                           );
