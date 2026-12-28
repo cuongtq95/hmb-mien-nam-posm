@@ -49,6 +49,7 @@ function doPost(e) {
     const db = SpreadsheetApp.openById(SHEET_ID);
     if (b.action === 'photoAddress') return photoAddress(b);
     const sheet = db.getSheetByName('NghiemThu');
+    if (b.action === 'publicPhoto') return publicPhoto(sheet, b);
     if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode);
     if (b.action === 'dealers' || b.action === 'submit') {
       const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
@@ -181,4 +182,32 @@ function publicHistory(sheet, dealerCode) {
       months: (r[c.ThangChup] || '').split(' · ').filter(m => /^(0[1-9]|1[0-2])\/\d{4}$/.test(m))
     }));
   return reply({ok:true,items});
+}
+
+// Only resolve an attachment recorded for this report, never a caller-supplied Drive ID.
+function publicPhoto(sheet, b) {
+  const missing = () => reply({ok:false,error:'Không tìm thấy ảnh nghiệm thu.'});
+  if (typeof b.id !== 'string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id) ||
+      !Number.isInteger(b.index) || b.index < 0 || b.index > 2) return missing();
+  const c = reportColumns(sheet);
+  const cell = sheet.getRange(1,c.MaPhieu+1,sheet.getLastRow(),1)
+    .createTextFinder(b.id).matchEntireCell(true).matchCase(true).findNext();
+  if (!cell) return missing();
+  const refs = JSON.parse(sheet.getRange(cell.getRow(),c.LinkAnhJSON+1).getValue() || '[]');
+  const ref = refs[b.index];
+  if (!ref || !ref.id) return missing();
+  const file = DriveApp.getFileById(ref.id);
+  if (file.isTrashed() || file.getMimeType() !== 'image/jpeg' || file.getSize() > 4500000 ||
+      file.getName() !== b.id + '_' + (b.index+1) + '.jpg') return missing();
+  let node = file;
+  for (let depth = 0; depth < 4; depth++) {
+    const parents = node.getParents();
+    if (!parents.hasNext()) break;
+    node = parents.next();
+    if (node.isTrashed()) return missing();
+    if (node.getId() === PHOTO_FOLDER) {
+      return reply({ok:true,jpeg:Utilities.base64Encode(file.getBlob().getBytes())});
+    }
+  }
+  return missing();
 }

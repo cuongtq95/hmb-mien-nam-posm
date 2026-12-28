@@ -323,7 +323,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
       {!demoMode && (
         <p className="text-sm text-[#6B5E5E]">
-          {mode === 'dealer' ? 'Xem phiếu từ mọi thiết bị. Ảnh và phản hồi riêng chỉ hiện trên trình duyệt đã gửi.'
+          {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt chỉ hiện trên trình duyệt đã gửi.'
             : 'Tra cứu theo số điện thoại chỉ áp dụng cho phiếu gửi từ trình duyệt này. Để xem mọi phiếu, chọn Lịch sử.'}
         </p>
       )}
@@ -503,7 +503,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
                       <ul className="divide-y divide-[#F3ECEC]">
                         {group.items.map((item) => {
-                          const hasViewablePhotos = item.photos.some((p) => p.localKey || p.url);
+                          const hasViewablePhotos = item.photoCount > 0;
                           return (
                             <li
                               key={item.id}
@@ -854,9 +854,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                       </div>
                                       <ul className="divide-y divide-[#F3ECEC]">
                                         {dealerEntry.submissions.map((sub) => {
-                                          const hasPhotos = sub.photos.some(
-                                            (p) => p.localKey || p.url
-                                          );
+                                          const hasPhotos = sub.photoCount > 0;
                                           return (
                                             <li
                                               key={sub.id}

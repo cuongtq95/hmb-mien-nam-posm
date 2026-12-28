@@ -39,7 +39,7 @@ Tháng của từng ảnh tính theo giờ Việt Nam lúc chụp. Cột Đợt 
 
 Trong Tra cứu, bộ lọc Chương trình và Tháng chụp áp dụng cho cả đại lý và SĐT TDV. Chọn Tất cả chương trình để xem cả phiếu cũ chưa gắn chương trình. Tháng chụp lấy từ giờ Việt Nam của từng ảnh, giống cột B trong NghiemThu. Phiếu có ảnh ở nhiều tháng được tính một lần trong mỗi kết quả. Phiếu thiếu ngày chụp chỉ hiện khi chọn Tất cả tháng. Tổng đại lý, tổng phiếu và trạng thái được tính lại trên kết quả đã lọc.
 
-Lịch sử và tra cứu theo đại lý hiển thị công khai mã phiếu, mã và tên đại lý, chương trình, tháng chụp, số ảnh, trạng thái từ NghiemThu. Xem ảnh trên Máy này và tra cứu bằng số điện thoại chỉ dùng phiếu của trình duyệt hiện tại. Mã xác nhận riêng cho phép tải phản hồi duyệt. Không xóa dữ liệu trình duyệt nếu còn cần xem lại. Người cùng dùng một hồ sơ trình duyệt có thể xem lịch sử trên máy. Mỗi phút, API giới hạn khoảng 30 lượt gửi trên toàn hệ thống bằng bộ nhớ đệm của Apps Script.
+Lịch sử và tra cứu theo đại lý hiển thị công khai mã phiếu, mã và tên đại lý, chương trình, tháng chụp, số ảnh, trạng thái từ NghiemThu. Bất kỳ ai cũng có thể xem và lưu ảnh JPEG gốc, bao gồm tên, số điện thoại, vị trí và ghi chú in trên ảnh. Apps Script đọc từng ảnh theo mã phiếu và số thứ tự trong LinkAnhJSON, kiểm tra tên tệp và thư mục gốc POSM. Thư mục Drive vẫn riêng tư. Máy này và tra cứu bằng số điện thoại chỉ dùng phiếu của trình duyệt hiện tại. Mã xác nhận riêng cho phép tải phản hồi duyệt. Không xóa dữ liệu trình duyệt nếu còn cần xem lại. Người cùng dùng một hồ sơ trình duyệt có thể xem lịch sử trên máy. Mỗi phút, API giới hạn khoảng 30 lượt gửi trên toàn hệ thống bằng bộ nhớ đệm của Apps Script.
 
 ### Cài đặt cho môi trường mới
 

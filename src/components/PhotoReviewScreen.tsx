@@ -207,7 +207,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
         </div>
       )}
 
-      {/* Action Buttons */}
+      <p className="text-sm text-amber-900">Sau khi gửi, mọi người có thể xem và lưu ảnh gốc cùng toàn bộ watermark.</p>
       <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3 pt-1">
         {canAddMore && (
           <button

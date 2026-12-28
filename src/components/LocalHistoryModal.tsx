@@ -54,7 +54,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -134,7 +134,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
           ) : (
             <ul className="space-y-3">
               {results.map((item) => {
-                const hasPhotos = item.photos.some((p) => p.localKey || p.url);
+                const hasPhotos = item.photoCount > 0;
                 return (
                   <li
                     key={item.id}

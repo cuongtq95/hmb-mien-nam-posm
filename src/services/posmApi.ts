@@ -79,6 +79,14 @@ export async function fetchCatalog(): Promise<{ dealers: Dealer[]; programs: str
   return { dealers: json.dealers, programs: json.programs };
 }
 
+export async function fetchReportPhoto(id: string, index: number, signal: AbortSignal): Promise<string> {
+  const result = await request({ action: 'publicPhoto', id, index }, signal);
+  if (typeof result.jpeg !== 'string' || !result.jpeg.startsWith('/9j/')) {
+    throw new Error('Ảnh không hợp lệ.');
+  }
+  return 'data:image/jpeg;base64,' + result.jpeg;
+}
+
 type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {
   months: string[];
 };
