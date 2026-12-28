@@ -11,14 +11,17 @@
     <link rel="preconnect" href="https://script.google.com" crossorigin />
     <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
     <link rel="preload" as="image" href="./logo-hmb-mien-nam.png" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/montserrat-vietnamese-wght-normal-k7S-YeeD.woff2" />
     <script data-endpoint="https://script.google.com/macros/s/AKfycbz5L-IPU6k-ugycAdLvV4tPKOrwBvL-eMYVXG6lvs9Gk83BIhpryffXdEP2ZO-Mc0lD/exec">
-      const endpoint = document.currentScript.dataset.endpoint.trim();
-      if (endpoint.startsWith('https://script.google.com/') && window.AbortSignal?.timeout) {
-        window.posmCatalog = fetch(endpoint, {
-          method: 'POST', credentials: 'omit', body: '{"action":"dealers"}',
-          signal: AbortSignal.timeout(22000)
-        }).catch(() => null);
-      }
+      (() => {
+        const endpoint = document.currentScript.dataset.endpoint.trim();
+        if (endpoint.startsWith('https://script.google.com/') && window.AbortSignal?.timeout) {
+          window.posmCatalog = fetch(endpoint, {
+            method: 'POST', credentials: 'omit', body: '{"action":"dealers"}',
+            signal: AbortSignal.timeout(22000)
+          }).catch(() => null);
+        }
+      })();
     </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon.ico" sizes="any" />
@@ -30,10 +33,10 @@
       name="description"
       content="Hệ thống chụp ảnh trưng bày POSM và tra cứu trạng thái nghiệm thu dành cho đội ngũ trình dược viên HMB Miền Nam."
     />
-    <script type="module" crossorigin src="./assets/index-C2UeQNbi.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ODb3oUc2.css">
+    <script type="module" crossorigin src="./assets/index-CivDOE0D.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B5jdqYP-.css">
   </head>
   <body class="bg-[#FAF7F7] text-[#1F1A1A] antialiased selection:bg-[#FCE8E9] selection:text-[#A81117]">
-    <div id="root"><div role="status" style="padding:24px;text-align:center;font:600 15px system-ui;color:#991b1b">Đang mở POSM - HMB Miền Nam…</div></div>
+    <div id="root"><div role="status" style="padding:24px;text-align:center;font:600 15px system-ui;color:#991b1b">Đang mở POSM - HMB Miền Nam…</div></div>
   </body>
 </html>
