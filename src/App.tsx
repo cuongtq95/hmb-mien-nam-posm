@@ -1,9 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
 import { AcceptanceForm } from './components/AcceptanceForm';
-import { CameraCapture } from './components/CameraCapture';
 import { PhotoReviewScreen, SubmitSuccessScreen } from './components/PhotoReviewScreen';
-import { LookupView } from './components/LookupView';
 import { LocalHistoryModal } from './components/LocalHistoryModal';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import {
@@ -17,6 +15,7 @@ import {
 import { capturePeriod } from './utils/format';
 import {
   fetchCatalog,
+  savedCatalog,
   isDemoMode,
   lookupSubmissionsByDealer,
   lookupSubmissionsByPhone,
@@ -28,6 +27,9 @@ import {
   saveTdvProfile,
 } from './services/localStorageDb';
 
+const CameraCapture = lazy(() => import('./components/CameraCapture').then(m => ({ default: m.CameraCapture })));
+const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
+
 export function App() {
   const demoMode = isDemoMode();
 
@@ -35,10 +37,12 @@ export function App() {
   const [captureStage, setCaptureStage] = useState<CaptureStage>('form');
 
   // Dealers catalog
-  const [programs, setPrograms] = useState<string[]>([]);
+  const [initial] = useState(savedCatalog);
+  const [programs, setPrograms] = useState<string[]>(initial?.programs ?? []);
   const [program, setProgram] = useState('');
-  const [dealers, setDealers] = useState<Dealer[]>([]);
-  const [isLoadingDealers, setIsLoadingDealers] = useState(true);
+  const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
+  const [refreshing, setRefreshing] = useState(true);
+  const isLoadingDealers = refreshing && dealers.length === 0;
   const [dealerError, setDealerError] = useState<string | null>(null);
 
   // Acceptance form state
@@ -65,18 +69,19 @@ export function App() {
   const [lookupInitialPhone, setLookupInitialPhone] = useState<string>('');
 
   const loadDealers = useCallback(async () => {
-    setIsLoadingDealers(true);
+    setRefreshing(true);
     setDealerError(null);
     try {
       const catalog = await fetchCatalog();
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
     } catch (err) {
-      setDealerError(err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
+      setDealerError(initial ? 'Chưa cập nhật được. Đang dùng danh sách đã lưu trên máy.'
+        : err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
     } finally {
-      setIsLoadingDealers(false);
+      setRefreshing(false);
     }
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
     loadDealers();
@@ -177,24 +182,26 @@ export function App() {
   // Full-screen Camera Mode replaces chrome cleanly (identical to Ferrolip POSM)
   if (activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer) {
     return (
-      <CameraCapture
-        dealer={selectedDealer}
-        tdvName={tdvName}
-        tdvPhone={tdvPhone}
-        program={program}
-        generalNote={note}
-        existingPhotos={capturedPhotos}
-        maxPhotos={3}
-        onCapturePhoto={handleCapturePhoto}
-        onBack={() => {
-          if (capturedPhotos.length > 0) {
-            setCaptureStage('review');
-          } else {
-            setCaptureStage('form');
-          }
-        }}
-        onFinishToReview={() => setCaptureStage('review')}
-      />
+      <Suspense fallback={<p role="status" className="p-6 text-center">Đang mở camera…</p>}>
+        <CameraCapture
+          dealer={selectedDealer}
+          tdvName={tdvName}
+          tdvPhone={tdvPhone}
+          program={program}
+          generalNote={note}
+          existingPhotos={capturedPhotos}
+          maxPhotos={3}
+          onCapturePhoto={handleCapturePhoto}
+          onBack={() => {
+            if (capturedPhotos.length > 0) {
+              setCaptureStage('review');
+            } else {
+              setCaptureStage('form');
+            }
+          }}
+          onFinishToReview={() => setCaptureStage('review')}
+        />
+      </Suspense>
     );
   }
 
@@ -236,6 +243,7 @@ export function App() {
             type="button"
             role="tab"
             aria-selected={activeTab === 'tra-cuu'}
+            onPointerEnter={() => void import('./components/LookupView').catch(() => {})}
             onClick={() => setActiveTab('tra-cuu')}
             className={`relative flex-1 sm:flex-none px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
               activeTab === 'tra-cuu'
@@ -260,6 +268,7 @@ export function App() {
           <AcceptanceForm
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
+            refreshing={refreshing}
             dealerError={dealerError}
             selectedDealer={selectedDealer}
             tdvName={tdvName}
@@ -313,19 +322,22 @@ export function App() {
         )}
 
         {activeTab === 'tra-cuu' && (
-          <LookupView
-            key={historyJump}
-            programs={programs}
-            dealers={dealers}
-            demoMode={demoMode}
-            initialMode={lookupInitialMode}
-            initialDealer={lookupInitialDealer}
-            initialPhone={lookupInitialPhone}
-            onLookupByDealer={lookupSubmissionsByDealer}
-            onLookupByPhone={lookupSubmissionsByPhone}
-            onRetakeForDealer={changeDealer}
-            onPreviewSubmissionPhotos={setLightboxSubmission}
-          />
+          <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
+            <LookupView
+              loadingCatalog={isLoadingDealers}
+              key={historyJump}
+              programs={programs}
+              dealers={dealers}
+              demoMode={demoMode}
+              initialMode={lookupInitialMode}
+              initialDealer={lookupInitialDealer}
+              initialPhone={lookupInitialPhone}
+              onLookupByDealer={lookupSubmissionsByDealer}
+              onLookupByPhone={lookupSubmissionsByPhone}
+              onRetakeForDealer={changeDealer}
+              onPreviewSubmissionPhotos={setLightboxSubmission}
+            />
+          </Suspense>
         )}
       </main>
 

@@ -1,5 +1,4 @@
 import { GpsCoords, Dealer, PosmSubmission, SubmitPosmPayload } from '../types/posm';
-import { SAMPLE_DEALERS, SAMPLE_SUBMISSIONS } from '../data/sampleData';
 import {
   getLocalSubmissions,
   saveLocalSubmission,
@@ -65,21 +64,92 @@ function mergeSubmissions(remoteList: PosmSubmission[], localList: PosmSubmissio
   );
 }
 
-export async function fetchCatalog(): Promise<{ dealers: Dealer[]; programs: string[] }> {
+type Catalog = { dealers: Dealer[]; programs: string[] };
+const catalogKey = 'posm:catalog:v1:' + APPS_SCRIPT_URL;
+let pendingCatalog: Promise<Catalog> | undefined;
+
+export function savedCatalog(): Catalog | null {
+  if (isDemoMode()) return null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(catalogKey) || 'null');
+    if (saved && Date.now() - saved.time < 86400000 &&
+        Array.isArray(saved.dealers) && saved.dealers.every((d: Dealer) => typeof d?.code === 'string' && typeof d?.name === 'string') &&
+        Array.isArray(saved.programs) && saved.programs.every((p: unknown) => typeof p === 'string')) return saved;
+  } catch { /* Storage may be unavailable in private browsing. */ }
+  return null;
+}
+
+export function fetchCatalog() {
+  return pendingCatalog ??= loadCatalog().finally(() => { pendingCatalog = undefined; });
+}
+
+async function loadCatalog(): Promise<Catalog> {
   if (isDemoMode()) {
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    const { SAMPLE_DEALERS } = await import('../data/sampleData');
     return { dealers: SAMPLE_DEALERS, programs: ["Trưng bày kệ POSM (mẫu)","Lắp đặt bảng hiệu (mẫu)","Trưng bày standee (mẫu)"] };
   }
 
-  const json = await request({ action: 'dealers' });
+  // The HTML starts this read while the main bundle is still downloading.
+  const page = window as Window & { posmCatalog?: Promise<Response | null> };
+  const startup = page.posmCatalog;
+  delete page.posmCatalog;
+  const response = await startup;
+  if (startup && !response?.ok) throw new Error('Không kết nối được danh sách đại lý. Vui lòng tải lại.');
+  const json = response ? await response.json() : await request({ action: 'dealers' }, AbortSignal.timeout?.(22000));
   if (json.ok === false || !Array.isArray(json.dealers)) {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
   if (!Array.isArray(json.programs)) throw new Error('Không tải được danh sách chương trình.');
-  return { dealers: json.dealers, programs: json.programs };
+  const catalog = { dealers: json.dealers, programs: json.programs };
+  try { localStorage.setItem(catalogKey, JSON.stringify({ time: Date.now(), ...catalog })); }
+  catch { /* Continue without persistence if storage is full. */ }
+  return catalog;
 }
 
-export async function fetchReportPhoto(id: string, index: number, signal: AbortSignal): Promise<string> {
+// No persistent copies of other users' images. Share one request per photo across dialogs.
+const images = new Map<string, { src: string; expires: number }>();
+const pendingImages = new Map<string, Promise<string>>();
+
+export function forgetPhoto(id: string, index: number) {
+  images.delete(id + ':' + index);
+}
+
+export function fetchReportPhoto(id: string, index: number): Promise<string> {
+  const key = id + ':' + index;
+  const cached = images.get(key);
+  images.delete(key);
+  if (cached && cached.expires > Date.now()) {
+    images.set(key, cached);
+    return Promise.resolve(cached.src);
+  }
+  const pending = pendingImages.get(key);
+  if (pending) return pending;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 30000);
+  const task = downloadPhoto(id, index, controller.signal).then(src => {
+    images.set(key, { src, expires: Date.now() + 300000 });
+    let size = 0;
+    for (const [k, entry] of [...images].reverse()) {
+      size += entry.src.length;
+      if (size > 10000000 || entry.expires <= Date.now()) images.delete(k);
+    }
+    return src;
+  }).finally(() => {
+    window.clearTimeout(timer);
+    pendingImages.delete(key);
+  });
+  pendingImages.set(key, task);
+  return task;
+}
+
+export function warmPhoto(item: PosmSubmission, index = 0) {
+  const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (network?.saveData || network?.effectiveType?.includes('2g') || pendingImages.size ||
+      !item.publicMonths || item.photos[index]?.localKey || index >= item.photoCount) return;
+  void fetchReportPhoto(item.id, index).catch(() => {});
+}
+
+async function downloadPhoto(id: string, index: number, signal: AbortSignal): Promise<string> {
   const result = await request({ action: 'publicPhoto', id, index }, signal);
   if (typeof result.jpeg !== 'string' || !result.jpeg.startsWith('/9j/')) {
     throw new Error('Ảnh không hợp lệ.');
@@ -117,6 +187,7 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
 
   if (isDemoMode()) {
     await new Promise((resolve) => setTimeout(resolve, 150));
+    const { SAMPLE_SUBMISSIONS } = await import('../data/sampleData');
     const sampleMatches = SAMPLE_SUBMISSIONS.filter(
       (s) => s.dealerCode.trim().toUpperCase() === normalizedCode
     );
@@ -146,6 +217,7 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
 
   if (isDemoMode()) {
     await new Promise((resolve) => setTimeout(resolve, 180));
+    const { SAMPLE_SUBMISSIONS } = await import('../data/sampleData');
     const sampleMatches = SAMPLE_SUBMISSIONS.filter(
       (s) => sanitizePhone(s.tdvPhone) === cleanPhone
     );

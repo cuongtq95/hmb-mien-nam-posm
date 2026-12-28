@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
 import { loadPhotoDataUrl } from '../services/localStorageDb';
-import { fetchReportPhoto, isDemoMode } from '../services/posmApi';
+import { fetchReportPhoto, forgetPhoto, warmPhoto, isDemoMode } from '../services/posmApi';
 
 interface PhotoLightboxModalProps {
   submission: PosmSubmission | null;
@@ -38,8 +38,6 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
 
   useEffect(() => {
     let active = true;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 30000);
     async function load() {
       const cached = cache.current.get(index);
       if (cached) return cached;
@@ -49,7 +47,7 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
       }
       if (photo?.url) return photo.url;
       if (item.isLocalOnly || isDemoMode()) throw new Error('Ảnh không có trên máy.');
-      return fetchReportPhoto(item.id, index, controller.signal);
+      return fetchReportPhoto(item.id, index);
     }
     load().then(data => {
       if (!active) return;
@@ -57,11 +55,9 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
       setSrc(data);
     }).catch(() => {
       if (active) setError(true);
-    }).finally(() => window.clearTimeout(timer));
+    });
     return () => {
       active = false;
-      controller.abort();
-      window.clearTimeout(timer);
     };
   }, [item, photo, index, retry]);
 
@@ -97,6 +93,7 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
             <div className="text-center p-8 text-sm" role="alert">
               <p>Không tải được ảnh {index + 1}. Hãy kiểm tra kết nối hoặc liên hệ người quản lý phiếu.</p>
               <button className="mt-3 rounded-lg bg-red-700 px-4 py-2" onClick={() => {
+                forgetPhoto(item.id, index);
                 cache.current.delete(index);
                 setError(false);
                 setSrc('');
@@ -104,11 +101,11 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
               }}>Thử lại</button>
             </div>
           ) : src ? (
-            <img src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onError={() => setError(true)}
+            <img decoding="async" src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onLoad={() => warmPhoto(item, index + 1)} onError={() => setError(true)}
               onClick={() => setZoom(!zoom)}
               className={zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full max-h-[70dvh] object-contain cursor-zoom-in'} />
           ) : (
-            <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm">
+            <div role="status" className="flex min-h-[38dvh] items-center justify-center gap-2 text-sm">
               <Loader2 className="animate-spin" /> Đang tải ảnh {index + 1}…
             </div>
           )}

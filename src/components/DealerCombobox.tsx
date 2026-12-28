@@ -28,22 +28,23 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const searchIndex = useMemo(() => dealers.map(d =>
+    normalizeText(`${d.code} ${d.name} ${d.province} ${d.district} ${d.region} ${d.address}`)
+  ), [dealers]);
+
   const filteredDealers = useMemo(() => {
     const q = normalizeText(query);
     if (!q) return dealers.slice(0, 20);
-    return dealers
-      .filter((d) => {
-        const haystack = normalizeText(
-          `${d.code} ${d.name} ${d.province} ${d.district} ${d.region} ${d.address}`
-        );
-        return haystack.includes(q);
-      })
-      .slice(0, 30);
-  }, [dealers, query]);
+    const matches: Dealer[] = [];
+    for (let i = 0; i < dealers.length && matches.length < 30; i++) {
+      if (searchIndex[i].includes(q)) matches.push(dealers[i]);
+    }
+    return matches;
+  }, [dealers, searchIndex, query]);
 
   useEffect(() => {
     setHighlightedIndex(0);
-  }, [query]);
+  }, [query, dealers]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -54,6 +55,10 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (isOpen) containerRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIndex, isOpen]);
 
   const handleChoose = (dealer: Dealer) => {
     onSelect(dealer);
@@ -108,11 +113,12 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
           role="combobox"
           aria-expanded={isOpen}
           aria-controls={`${id}-listbox`}
+          aria-activedescendant={isOpen && filteredDealers[highlightedIndex] ? `${id}-option-${highlightedIndex}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           value={query}
           placeholder={isLoading ? 'Đang tải danh sách đại lý...' : placeholder}
-          disabled={isLoading}
+          aria-busy={isLoading}
           onFocus={() => setIsOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -143,7 +149,9 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
           aria-label="Kết quả tìm đại lý"
           className="absolute z-20 mt-1.5 w-full max-h-[min(18rem,42dvh)] overflow-y-auto rounded-xl bg-white border border-[#E6DCDC] shadow-lg py-1.5 divide-y divide-[#F5EFEF]"
         >
-          {filteredDealers.length === 0 ? (
+          {isLoading ? (
+            <li role="status" className="px-4 py-4 text-sm text-stone-600">Đang tải đại lý. Bạn có thể nhập từ khóa trước.</li>
+          ) : filteredDealers.length === 0 ? (
             <li className="px-4 py-4 text-sm text-[#7A6A6A] text-center">
               Không tìm thấy đại lý phù hợp với &ldquo;{query}&rdquo;.
             </li>
@@ -153,6 +161,7 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
               return (
                 <li
                   key={dealer.code}
+                  id={`${id}-option-${index}`}
                   role="option"
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIndex(index)}

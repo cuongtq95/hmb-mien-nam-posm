@@ -1,3 +1,4 @@
+import { warmPhoto } from '../services/posmApi';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Store,
@@ -38,6 +39,7 @@ function photoMonths(item: PosmSubmission) {
 }
 
 interface LookupViewProps {
+  loadingCatalog?: boolean;
   programs: string[];
   dealers: Dealer[];
   demoMode: boolean;
@@ -65,6 +67,7 @@ interface DealerPeriodGroup {
 
 export const LookupView: React.FC<LookupViewProps> = ({
   dealers,
+  loadingCatalog,
   programs,
   demoMode,
   initialMode = 'dealer',
@@ -124,23 +127,33 @@ export const LookupView: React.FC<LookupViewProps> = ({
     [dealerResults, matchesFilters]
   );
 
+  // Give quick filter changes time to settle before warming just the first visible report.
+  const firstReport = filteredDealerResults[0];
+  useEffect(() => {
+    if (mode !== 'dealer' || !firstReport || isLoadingDealer) return;
+    const timer = window.setTimeout(() => warmPhoto(firstReport), 450);
+    return () => window.clearTimeout(timer);
+  }, [firstReport, isLoadingDealer, mode]);
+
   // Phone dashboard filters
   const [selectedPeriod, setSelectedPeriod] = useState<string>('ALL');
   const [resultQuery, setResultQuery] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<PosmStatus | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
 
+  const dealerRequest = React.useRef(0);
   const fetchDealerHistory = async (dealer: Dealer) => {
+    const request = ++dealerRequest.current;
     setSelectedDealer(dealer);
     setDealerError(null);
     setIsLoadingDealer(true);
     try {
       const list = await onLookupByDealer(dealer.code);
-      setDealerResults(list);
+      if (request === dealerRequest.current) setDealerResults(list);
     } catch (err) {
-      setDealerError(err instanceof Error ? err.message : 'Không thể tra cứu lịch sử đại lý.');
+      if (request === dealerRequest.current) setDealerError(err instanceof Error ? err.message : 'Không thể tra cứu lịch sử đại lý.');
     } finally {
-      setIsLoadingDealer(false);
+      if (request === dealerRequest.current) setIsLoadingDealer(false);
     }
   };
 
@@ -410,6 +423,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
             <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-4 sm:p-5">
               <DealerCombobox
                 id="lookup-dealer-search"
+                isLoading={loadingCatalog}
                 label="Tìm đại lý"
                 placeholder="Mã hoặc tên đại lý"
                 dealers={dealers}
@@ -441,6 +455,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    dealerRequest.current++;
+                    setIsLoadingDealer(false);
                     setSelectedDealer(null);
                     setDealerResults([]);
                   }}
@@ -544,6 +560,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                 {hasViewablePhotos && (
                                   <button
                                     type="button"
+                                    onPointerEnter={() => warmPhoto(item)}
                                     onClick={() => onPreviewSubmissionPhotos(item)}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF5F5] hover:bg-[#FCE8E9] border border-[#EBDADA] text-[#7A3538] text-xs font-semibold transition-colors"
                                   >
@@ -822,7 +839,10 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                 >
                                   <button
                                     type="button"
-                                    onClick={() => toggleExpand(dealerEntry.key)}
+                                    onClick={() => {
+                                      if (!isExpanded) warmPhoto(dealerEntry.latestSubmission);
+                                      toggleExpand(dealerEntry.key);
+                                    }}
                                     aria-expanded={isExpanded}
                                     className="w-full text-left px-4 sm:px-5 py-4 flex items-start justify-between gap-3 hover:bg-[#FDFBFB] transition-colors"
                                   >
@@ -889,6 +909,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                 {hasPhotos && (
                                                   <button
                                                     type="button"
+                                                    onPointerEnter={() => warmPhoto(sub)}
                                                     onClick={() =>
                                                       onPreviewSubmissionPhotos(sub)
                                                     }

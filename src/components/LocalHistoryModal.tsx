@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { History, X, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
-import { fetchPublicHistory, isDemoMode } from '../services/posmApi';
+import { fetchPublicHistory, isDemoMode, warmPhoto } from '../services/posmApi';
 import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
@@ -22,22 +22,34 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
 }) => {
   const [shared, setShared] = useState(!isDemoMode());
   const [items, setItems] = useState<PosmSubmission[]>([]);
+  const indexed = React.useMemo(() => items.map(item => ({
+    item, search: normalizeText(item.dealerCode + ' ' + item.dealerName),
+  })), [items]);
   const [query, setQuery] = useState('');
   const [month, setMonth] = useState('');
   const [program, setProgram] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const lastRead = useRef({ time: 0, refresh: -1, local: submissions });
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     if (!isOpen || !shared) return;
+    const last = lastRead.current;
+    if (last.local === submissions && last.refresh === refresh && Date.now() - last.time < 30000) {
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setError('');
     const timer = window.setTimeout(() => controller.abort(), 25000);
     let active = true;
     fetchPublicHistory(undefined, controller.signal).then(rows => {
-      if (active) setItems(rows);
+      if (active) {
+        lastRead.current = { time: Date.now(), refresh, local: submissions };
+        setItems(rows);
+      }
     }).catch(() => {
       if (active) setError('Không tải được lịch sử chung. Kiểm tra kết nối và chọn Tải lại.');
     }).finally(() => {
@@ -49,7 +61,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [isOpen, shared, refresh]);
+  }, [isOpen, shared, refresh, submissions]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -64,10 +76,11 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
     .sort((a,b) => (b.slice(3) + b.slice(0,2)).localeCompare(a.slice(3) + a.slice(0,2)));
   const programs = [...new Set(items.map(row => row.program).filter(Boolean))];
-  const results = shared ? items.filter(row =>
+  const needle = normalizeText(query);
+  const results = shared ? indexed.filter(({item: row, search}) =>
     (!month || row.publicMonths?.includes(month)) && (!program || row.program === program)
-    && normalizeText(row.dealerCode + ' ' + row.dealerName).includes(normalizeText(query))
-  ) : submissions;
+    && (!needle || search.includes(needle))
+  ).map(entry => entry.item) : submissions;
   const field = 'w-full min-w-0 min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-3 text-base';
 
   return (
@@ -138,6 +151,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                 return (
                   <li
                     key={item.id}
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 148px' }}
                     className="rounded-xl border border-[#EAE0E0] bg-[#FCF9F9] p-3.5 space-y-2"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -162,6 +176,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                       {hasPhotos && (
                         <button
                           type="button"
+                          onPointerEnter={() => warmPhoto(item)}
                           onClick={() => onPreviewPhotos(item)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF5F5] border border-[#E6DADA] text-[#5E5050] text-xs font-semibold"
                         >

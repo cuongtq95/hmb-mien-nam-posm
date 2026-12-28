@@ -6,6 +6,7 @@ import { isValidVietnamPhone } from '../utils/format';
 
 interface AcceptanceFormProps {
   dealers: Dealer[];
+  refreshing: boolean;
   isLoadingDealers: boolean;
   dealerError: string | null;
   selectedDealer: Dealer | null;
@@ -28,6 +29,7 @@ interface AcceptanceFormProps {
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   dealers,
+  refreshing,
   isLoadingDealers,
   dealerError,
   selectedDealer,
@@ -51,7 +53,8 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const isPhoneValid = isValidVietnamPhone(tdvPhone);
   const hasPhotos = photoCount > 0;
   const ActionIcon = hasPhotos ? Images : Camera;
-  const canContinue = Boolean(programs.includes(program) && selectedDealer && isNameValid && isPhoneValid);
+  const dealerActive = !selectedDealer || dealers.some(d => d.code === selectedDealer.code && d.name === selectedDealer.name);
+  const canContinue = Boolean(programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
 
   return (
     <section aria-labelledby="acceptance-heading" className="space-y-3 sm:space-y-4">
@@ -106,17 +109,20 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             <button
               type="button"
               onClick={onReloadDealers}
-              disabled={isLoadingDealers}
+              disabled={refreshing}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161D] hover:text-[#A81117] disabled:opacity-50 px-2 py-1 min-h-10 rounded-lg hover:bg-[#FFF5F5] transition-colors"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${isLoadingDealers ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              <span>Tải lại danh sách</span>
+              <span>{refreshing ? 'Đang cập nhật…' : 'Tải lại danh sách'}</span>
             </button>
           </div>
 
+          {!isLoadingDealers && (!dealerActive || (program && !programs.includes(program))) && (
+            <p role="alert" className="text-sm text-red-700">Danh sách đã thay đổi. Vui lòng chọn lại chương trình hoặc đại lý.</p>
+          )}
           {dealerError && (
             <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2.5 text-xs text-[#991B1B]">
               {dealerError}

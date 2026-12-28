@@ -82,7 +82,7 @@ export function drawTimemarkOnCanvas(
   const accentW = Math.max(3, Math.round(4 * scale));
   const radius = Math.max(6, Math.round(9 * scale));
 
-  const fontFamily = '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const fontFamily = '"Montserrat Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   const timeFontSize = Math.max(10, Math.round(15 * scale));
   const badgeFontSize = Math.max(8, Math.round(10 * scale));
   const dealerFontSize = Math.max(9, Math.round(12.5 * scale));

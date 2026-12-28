@@ -41,6 +41,12 @@ Trong Tra cứu, bộ lọc Chương trình và Tháng chụp áp dụng cho c�
 
 Lịch sử và tra cứu theo đại lý hiển thị công khai mã phiếu, mã và tên đại lý, chương trình, tháng chụp, số ảnh, trạng thái từ NghiemThu. Bất kỳ ai cũng có thể xem và lưu ảnh JPEG gốc, bao gồm tên, số điện thoại, vị trí và ghi chú in trên ảnh. Apps Script đọc từng ảnh theo mã phiếu và số thứ tự trong LinkAnhJSON, kiểm tra tên tệp và thư mục gốc POSM. Thư mục Drive vẫn riêng tư. Tra cứu theo SĐT TDV đối chiếu số đầy đủ (0 hoặc +84) trong Sheets và trả về phiếu khớp từ mọi thiết bị, gồm đợt và thời gian gửi. Chọn đại lý để xem ảnh. Máy này chỉ hiển thị phiếu của trình duyệt hiện tại. Mã xác nhận riêng cho phép tải phản hồi duyệt. Không xóa dữ liệu trình duyệt nếu còn cần xem lại. Người cùng dùng một hồ sơ trình duyệt có thể xem lịch sử trên máy. Mỗi phút, API giới hạn khoảng 30 lượt gửi trên toàn hệ thống bằng bộ nhớ đệm của Apps Script.
 
+### Tải dữ liệu
+
+Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở trang. Mỗi lần mở đều kiểm tra lại với Google Sheets. Nút Tải lại danh sách cập nhật thủ công. Lịch sử chung dùng lại kết quả trong 30 giây hoặc đến khi gửi phiếu mới, có thể bấm Tải lại để cập nhật ngay.
+
+Ảnh công khai dùng lại trong cùng tab tối đa 5 phút với giới hạn tổng cộng 10 triệu ký tự dữ liệu ảnh. Trình xem giữ riêng ảnh của phiếu đang mở. Khi thiết bị báo tiết kiệm dữ liệu hoặc mạng 2G, trang tắt tính năng tải trước ảnh. Không thay đổi bản gốc trên Drive.
+
 ### Cài đặt cho môi trường mới
 
 1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
