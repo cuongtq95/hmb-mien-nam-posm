@@ -22,6 +22,7 @@ import {
 } from '../utils/format';
 
 interface LookupViewProps {
+  programs: string[];
   dealers: Dealer[];
   demoMode: boolean;
   initialMode?: LookupMode;
@@ -48,6 +49,7 @@ interface DealerPeriodGroup {
 
 export const LookupView: React.FC<LookupViewProps> = ({
   dealers,
+  programs,
   demoMode,
   initialMode = 'dealer',
   initialDealer = null,
@@ -71,6 +73,22 @@ export const LookupView: React.FC<LookupViewProps> = ({
   const [phoneResults, setPhoneResults] = useState<PosmSubmission[]>([]);
   const [isLoadingPhone, setIsLoadingPhone] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  // Keep past programs selectable even if they have been removed from the catalog.
+  const [program, setProgram] = useState('');
+  const programOptions = useMemo(() => {
+    const names = new Set(programs);
+    for (const item of [...dealerResults, ...phoneResults]) {
+      if (item.program) names.add(item.program);
+    }
+    if (program) names.add(program);
+    return Array.from(names);
+  }, [programs, dealerResults, phoneResults, program]);
+
+  const filteredDealerResults = useMemo(
+    () => program ? dealerResults.filter(item => item.program === program) : dealerResults,
+    [dealerResults, program]
+  );
 
   // Phone dashboard filters
   const [selectedPeriod, setSelectedPeriod] = useState<string>('ALL');
@@ -138,7 +156,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   // Mode 1: Group dealer submissions by period
   const dealerGroupedByPeriod = useMemo(() => {
     const map = new Map<string, PosmSubmission[]>();
-    for (const sub of dealerResults) {
+    for (const sub of filteredDealerResults) {
       const existing = map.get(sub.period) ?? [];
       existing.push(sub);
       map.set(sub.period, existing);
@@ -149,7 +167,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
         (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
       ),
     }));
-  }, [dealerResults]);
+  }, [filteredDealerResults]);
 
   // Mode 2: Periods list from phone results
   const availablePeriods = useMemo(() => {
@@ -164,6 +182,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   const phonePeriodAndQueryFiltered = useMemo(() => {
     const q = normalizeText(resultQuery);
     return phoneResults.filter((sub) => {
+      if (program && sub.program !== program) return false;
       if (selectedPeriod !== 'ALL' && sub.period !== selectedPeriod) return false;
       if (!q) return true;
       const hay = normalizeText(
@@ -171,7 +190,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
       );
       return hay.includes(q);
     });
-  }, [phoneResults, selectedPeriod, resultQuery]);
+  }, [phoneResults, program, selectedPeriod, resultQuery]);
 
   // Group into Period -> Dealer items to determine latest submission per dealer-period
   const phoneGroupedBeforeStatus = useMemo<DealerPeriodGroup[]>(() => {
@@ -306,6 +325,25 @@ export const LookupView: React.FC<LookupViewProps> = ({
         </button>
       </div>
 
+      <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
+        <label htmlFor="lookup-program" className="mb-2 block text-sm font-bold">
+          Chương trình
+        </label>
+        <select
+          id="lookup-program"
+          className="w-full min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-2 text-base focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/20"
+          value={program}
+          onChange={event => {
+            setProgram(event.target.value);
+            setSelectedStatusFilter(null);
+            setExpandedKeys({});
+          }}
+        >
+          <option value="">Tất cả chương trình</option>
+          {programOptions.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </div>
+
       {/* MODE 1: BY DEALER */}
       {mode === 'dealer' && (
         <div className="space-y-4">
@@ -357,7 +395,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
               <div className="flex items-center justify-between gap-2 pt-1">
                 <h3 className="text-sm sm:text-base font-bold text-[#1F1A1A]">
                   Lịch sử nghiệm thu ·{' '}
-                  <span className="text-[#C8161D] tabular-nums">{dealerResults.length} phiếu</span>
+                  <span className="text-[#C8161D] tabular-nums">{filteredDealerResults.length} phiếu</span>
                 </h3>
 
                 <button
@@ -387,7 +425,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
               ) : dealerGroupedByPeriod.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-[#EAE0E0] p-8 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#3A3030]">
-                    Chưa có phiếu nghiệm thu nào cho đại lý này.
+                    {program ? 'Đại lý chưa có phiếu trong chương trình đã chọn.' : 'Chưa có phiếu nghiệm thu nào cho đại lý này.'}
                   </p>
                   <p className="text-xs text-[#7A6B6B]">
                     Bấm nút bên dưới để mở camera chụp ảnh nghiệm thu ngay.

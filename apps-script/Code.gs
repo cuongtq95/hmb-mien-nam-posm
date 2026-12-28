@@ -50,6 +50,16 @@ function doPost(e) {
   }
 }
 
+// Call under the submission lock to avoid creating duplicate folders.
+function privateChild(parent, name) {
+  const matches = parent.getFoldersByName(name);
+  const child = matches.hasNext() ? matches.next() : parent.createFolder(name);
+  if (child.getSharingAccess() !== DriveApp.Access.PRIVATE || child.getViewers().length || child.getEditors().length) {
+    throw Error('Thư mục ảnh phải riêng tư.');
+  }
+  return child;
+}
+
 function submitReport(sheet,b,d) {
   if (!d || typeof b.id !== 'string' || typeof b.tdvPhone !== 'string' || !/^HMB-\d{8}-\d{6}-[A-Z0-9]{4}$/.test(b.id) || !/^0[35789]\d{8}$/.test(b.tdvPhone) ||
       !b.tdvName.trim() || !Array.isArray(b.photos) || b.photos.length < 1 || b.photos.length > 3) {
@@ -73,9 +83,11 @@ function submitReport(sheet,b,d) {
     cache.put(bucket,String(count+1),120);
     const folder = DriveApp.getFolderById(PHOTO_FOLDER);
     if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Private');
+    const programFolder = privateChild(folder, b.program);
+    const dealerFolder = privateChild(programFolder, d.code + ' - ' + d.name);
     const receipt = Utilities.getUuid();
     const photos = blobs.map((blob,i) => {
-      const file = folder.createFile(blob);
+      const file = dealerFolder.createFile(blob);
       files.push(file);
       const p = b.photos[i];
       return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:String(p.gps||'').slice(0,80),capturedAt:String(p.capturedAt||'').slice(0,40)};

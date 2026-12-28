@@ -311,6 +311,7 @@ export function App() {
 
         {activeTab === 'tra-cuu' && (
           <LookupView
+            programs={programs}
             dealers={dealers}
             demoMode={demoMode}
             initialMode={lookupInitialMode}

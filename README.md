@@ -31,7 +31,9 @@ Mở trình duyệt tại `http://localhost:3010`.
 
 ## Kết nối Google Sheets & Google Drive
 
-Trang công khai cho phép xem danh sách đại lý và gửi phiếu không cần đăng nhập. Chỉ nhập dữ liệu có thể công khai vào 5 cột đầu của DaiLy. Địa chỉ chi tiết ở cột F không trả về trình duyệt. Ảnh nằm trong thư mục Drive riêng tư.
+Trang công khai cho phép xem danh sách đại lý và gửi phiếu không cần đăng nhập. Chỉ nhập dữ liệu có thể công khai vào 5 cột đầu của DaiLy. Địa chỉ chi tiết ở cột F không trả về trình duyệt. Ảnh được lưu theo cấu trúc `Ảnh nghiệm thu / Tên chương trình / Mã đại lý - Tên đại lý / Mã phiếu_số thứ tự.jpg`. Thư mục riêng tư được tạo khi nhận phiếu đầu tiên và dùng lại khi tên không đổi.
+
+Trong Tra cứu, bộ lọc Chương trình áp dụng cho cả đại lý và SĐT TDV. Chọn Tất cả chương trình để xem cả phiếu cũ chưa gắn chương trình. Tổng đại lý, tổng phiếu và trạng thái được tính lại trên kết quả đã lọc.
 
 Tra cứu lọc lịch sử trên trình duyệt hiện tại và dùng mã xác nhận riêng của từng phiếu để tải trạng thái và phản hồi. Không xóa dữ liệu trình duyệt nếu còn cần xem lại. Người cùng dùng một hồ sơ trình duyệt có thể xem lịch sử trên máy. Mỗi phút, API giới hạn khoảng 30 lượt gửi trên toàn hệ thống bằng bộ nhớ đệm của Apps Script.
 
