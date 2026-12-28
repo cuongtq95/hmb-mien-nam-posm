@@ -22,6 +22,7 @@ interface CameraCaptureProps {
   dealer: Dealer;
   tdvName: string;
   tdvPhone: string;
+  program: string;
   period: string;
   generalNote: string;
   existingPhotos: CapturedPhoto[];
@@ -52,6 +53,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   dealer,
   tdvName,
   tdvPhone,
+  program,
   period,
   generalNote,
   existingPhotos,
@@ -335,6 +337,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       dealer,
       tdvName,
       tdvPhone,
+      program,
       period,
       note: generalNote,
       photoIndex: currentIndex,
@@ -521,6 +524,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   </span>
                 </div>
 
+                <p className="text-[10.5px] font-bold text-white leading-tight">{program}</p>
                 <p className="text-[10.5px] font-bold text-white leading-tight truncate">
                   {dealer.code} · {dealer.name}
                 </p>

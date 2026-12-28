@@ -20,6 +20,7 @@ interface PhotoReviewScreenProps {
   tdvName: string;
   tdvPhone: string;
   note: string;
+  program: string;
   period: string;
   photos: CapturedPhoto[];
   isSubmitting: boolean;
@@ -36,6 +37,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
   tdvName,
   tdvPhone,
   note,
+  program,
   period,
   photos,
   isSubmitting,
@@ -82,6 +84,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
               {dealer.name} <span className="text-[#C8161D] font-semibold">({dealer.code})</span>
             </p>
             <p className="text-xs text-[#6B5E5E]">
+              <strong className="block text-[#C8161D]">{program}</strong>
               {dealer.province} · {dealer.district} · {period}
             </p>
           </div>
@@ -244,6 +247,7 @@ export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
           <span className="text-[#7A6B6B]">Đại lý</span>
           <span className="font-semibold text-[#1F1A1A] text-right">
             {submission.dealerName} ({submission.dealerCode})
+            <span className="block text-[#C8161D]">{submission.program}</span>
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">

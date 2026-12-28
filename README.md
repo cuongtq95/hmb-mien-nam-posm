@@ -37,9 +37,10 @@ Tra cứu lọc lịch sử trên trình duyệt hiện tại và dùng mã xác
 
 ### Cài đặt cho môi trường mới
 
-1. Tạo bảng riêng có hai tab. Dòng đầu của mỗi tab theo thứ tự sau.
+1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
+   - ChuongTrinh — TenChuongTrinh, HuongDan. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
    - DaiLy — MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
-   - NghiemThu — MaPhieu, Dot, MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, DiaChi, HoTenTDV, SoDienThoai, GhiChu, TrangThai, PhanHoiDuyet, ThoiGianGui, SoAnh, LinkAnhJSON
+   - NghiemThu — MaPhieu, Dot, MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, DiaChi, HoTenTDV, SoDienThoai, GhiChu, TrangThai, PhanHoiDuyet, ThoiGianGui, SoAnh, LinkAnhJSON, ChuongTrinh
 2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại.
 3. Triển khai ứng dụng web chạy dưới tài khoản chủ, cho phép bất kỳ ai gọi API. Không chia sẻ trực tiếp bảng hoặc thư mục cho người dùng web.
 4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Chạy npm run build và phát hành dist.

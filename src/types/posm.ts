@@ -59,11 +59,13 @@ export interface PosmSubmission {
   submittedAt: string; // ISO string
   photoCount: number;
   photos: SubmissionPhotoRef[];
+  program?: string;
   receipt?: string;
   isLocalOnly?: boolean;
 }
 
 export interface SubmitPosmPayload {
+  program: string;
   period: string;
   dealer: Dealer;
   tdvName: string;

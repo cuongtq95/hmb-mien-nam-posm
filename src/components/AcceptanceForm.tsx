@@ -13,6 +13,9 @@ interface AcceptanceFormProps {
   tdvPhone: string;
   note: string;
   period: string;
+  program: string;
+  programs: string[];
+  onChangeProgram: (program: string) => void;
   onSelectDealer: (dealer: Dealer | null) => void;
   onReloadDealers: () => void;
   onChangeTdvName: (value: string) => void;
@@ -32,6 +35,9 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   tdvPhone,
   note,
   period,
+  program,
+  programs,
+  onChangeProgram,
   onSelectDealer,
   onReloadDealers,
   onChangeTdvName,
@@ -45,7 +51,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const isPhoneValid = isValidVietnamPhone(tdvPhone);
   const hasPhotos = photoCount > 0;
   const ActionIcon = hasPhotos ? Images : Camera;
-  const canContinue = Boolean(selectedDealer && isNameValid && isPhoneValid);
+  const canContinue = Boolean(programs.includes(program) && selectedDealer && isNameValid && isPhoneValid);
 
   return (
     <section aria-labelledby="acceptance-heading" className="space-y-4">
@@ -59,6 +65,30 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         <span className="text-xs font-semibold text-[#7A6B6B] bg-white border border-[#EAE0E0] px-2.5 py-1 rounded-lg">
           Đợt hiện tại: <span className="text-[#1F1A1A]">{period}</span>
         </span>
+      </div>
+
+      <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
+        <label htmlFor="program-select" className="block mb-2 text-base font-bold">
+          Chương trình cần chụp <span className="text-[#C8161D]">*</span>
+        </label>
+        <select
+          id="program-select"
+          required
+          value={hasPhotos || programs.includes(program) ? program : ''}
+          disabled={hasPhotos || isLoadingDealers || !programs.length}
+          onChange={event => onChangeProgram(event.target.value)}
+          className="w-full min-h-12 rounded-xl border border-[#DFD5D5] px-3 bg-white text-base focus:ring-2 focus:ring-[#C8161D]/20 focus:border-[#C8161D] disabled:bg-[#FAF7F7] disabled:opacity-100"
+        >
+          <option value="" disabled>{isLoadingDealers ? 'Đang tải…' : 'Chọn chương trình'}</option>
+          {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
+          {programs.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+        {!isLoadingDealers && !dealerError && !programs.length && (
+          <p role="status" className="mt-2 text-sm text-[#6B5E5E]">Chưa có chương trình. Vui lòng liên hệ quản lý.</p>
+        )}
+        {hasPhotos && !programs.includes(program) && (
+          <p role="alert" className="mt-2 text-sm text-red-700">Chương trình đã ngừng nhận ảnh. Hãy bỏ ảnh trước khi chọn chương trình khác.</p>
+        )}
       </div>
 
       {/* 2-column form cards on desktop, vertical stack on mobile */}
@@ -225,7 +255,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
 
       {hasPhotos ? (
         <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 text-sm text-[#4F4343]">
-          <p>Thông tin đại lý, TDV và ghi chú chung đã được in trên ảnh. Muốn sửa, bạn cần chụp lại.</p>
+          <p>Chương trình, thông tin đại lý, TDV và ghi chú chung đã được in trên ảnh. Muốn sửa, bạn cần chụp lại.</p>
           <button
             type="button"
             onClick={onDiscardPhotos}
@@ -262,7 +292,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
 
         {!canContinue && (
           <p className="text-center text-xs text-[#7D6E6E]">
-            Vui lòng chọn đại lý, nhập họ tên và số điện thoại hợp lệ để mở Camera.
+            Vui lòng chọn chương trình, đại lý, nhập họ tên và số điện thoại hợp lệ để mở Camera.
           </p>
         )}
       </div>

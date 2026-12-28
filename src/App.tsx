@@ -16,7 +16,7 @@ import {
 } from './types/posm';
 import { DEFAULT_PERIOD } from './data/sampleData';
 import {
-  fetchDealers,
+  fetchCatalog,
   isDemoMode,
   lookupSubmissionsByDealer,
   lookupSubmissionsByPhone,
@@ -35,6 +35,8 @@ export function App() {
   const [captureStage, setCaptureStage] = useState<CaptureStage>('form');
 
   // Dealers catalog
+  const [programs, setPrograms] = useState<string[]>([]);
+  const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>([]);
   const [isLoadingDealers, setIsLoadingDealers] = useState(true);
   const [dealerError, setDealerError] = useState<string | null>(null);
@@ -63,8 +65,9 @@ export function App() {
     setIsLoadingDealers(true);
     setDealerError(null);
     try {
-      const list = await fetchDealers();
-      setDealers(list);
+      const catalog = await fetchCatalog();
+      setDealers(catalog.dealers);
+      setPrograms(catalog.programs);
     } catch (err) {
       setDealerError(err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
     } finally {
@@ -116,11 +119,12 @@ export function App() {
   };
 
   const handleSubmitReport = async () => {
-    if (isSubmitting || !selectedDealer || capturedPhotos.length === 0) return;
+    if (isSubmitting || !program || !selectedDealer || capturedPhotos.length === 0) return;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
       const submission = await submitPosmReport({
+        program,
         period: DEFAULT_PERIOD,
         dealer: selectedDealer,
         tdvName,
@@ -129,6 +133,7 @@ export function App() {
         photos: capturedPhotos,
       });
       setLastSubmitted(submission);
+      setProgram('');
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
       setNote('');
@@ -171,6 +176,7 @@ export function App() {
         dealer={selectedDealer}
         tdvName={tdvName}
         tdvPhone={tdvPhone}
+        program={program}
         period={DEFAULT_PERIOD}
         generalNote={note}
         existingPhotos={capturedPhotos}
@@ -256,7 +262,10 @@ export function App() {
             tdvName={tdvName}
             tdvPhone={tdvPhone}
             note={note}
+            program={program}
             period={DEFAULT_PERIOD}
+            programs={programs}
+            onChangeProgram={setProgram}
             onSelectDealer={changeDealer}
             photoCount={capturedPhotos.length}
             onDiscardPhotos={() => discardPhotos()}
@@ -274,6 +283,7 @@ export function App() {
             tdvName={tdvName}
             tdvPhone={tdvPhone}
             note={note}
+            program={program}
             period={DEFAULT_PERIOD}
             photos={capturedPhotos}
             isSubmitting={isSubmitting}

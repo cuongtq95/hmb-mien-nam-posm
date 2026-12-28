@@ -57,17 +57,18 @@ function mergeSubmissions(remoteList: PosmSubmission[], localList: PosmSubmissio
   );
 }
 
-export async function fetchDealers(): Promise<Dealer[]> {
+export async function fetchCatalog(): Promise<{ dealers: Dealer[]; programs: string[] }> {
   if (isDemoMode()) {
     await new Promise((resolve) => setTimeout(resolve, 180));
-    return SAMPLE_DEALERS;
+    return { dealers: SAMPLE_DEALERS, programs: ["Trưng bày kệ POSM (mẫu)","Lắp đặt bảng hiệu (mẫu)","Trưng bày standee (mẫu)"] };
   }
 
   const json = await request({ action: 'dealers' });
   if (json.ok === false || !Array.isArray(json.dealers)) {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
-  return json.dealers;
+  if (!Array.isArray(json.programs)) throw new Error('Không tải được danh sách chương trình.');
+  return { dealers: json.dealers, programs: json.programs };
 }
 
 export async function lookupSubmissionsByDealer(dealerCode: string): Promise<PosmSubmission[]> {
@@ -126,6 +127,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     await new Promise((resolve) => setTimeout(resolve, 350));
     const submission: PosmSubmission = {
       id,
+      program: payload.program,
       period: payload.period,
       dealerCode: payload.dealer.code,
       dealerName: payload.dealer.name,
@@ -150,6 +152,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
   const json = await request({
     action: 'submit',
     id,
+    program: payload.program,
     period: payload.period,
     dealerCode: payload.dealer.code,
     dealerName: payload.dealer.name,
@@ -177,6 +180,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
 
   const submission: PosmSubmission = {
     id: json.id || id,
+    program: payload.program,
     period: payload.period,
     dealerCode: payload.dealer.code,
     dealerName: payload.dealer.name,

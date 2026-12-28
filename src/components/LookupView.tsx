@@ -167,7 +167,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
       if (selectedPeriod !== 'ALL' && sub.period !== selectedPeriod) return false;
       if (!q) return true;
       const hay = normalizeText(
-        `${sub.dealerCode} ${sub.dealerName} ${sub.dealerProvince} ${sub.dealerDistrict}`
+        `${sub.dealerCode} ${sub.dealerName} ${sub.dealerProvince} ${sub.dealerDistrict} ${sub.program ?? ''}`
       );
       return hay.includes(q);
     });
@@ -429,6 +429,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                     </span>
                                   )}
                                 </div>
+                                {item.program && <p className="text-xs font-semibold text-[#C8161D]">{item.program}</p>}
                                 {item.note && (
                                   <p className="text-xs text-[#6B5E5E] leading-relaxed">
                                     {item.note}
@@ -615,7 +616,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                           type="search"
                           value={resultQuery}
                           onChange={(e) => setResultQuery(e.target.value)}
-                          placeholder="Tên hoặc mã"
+                          placeholder="Tên, mã hoặc chương trình"
                           className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
                         />
                       </div>
@@ -771,6 +772,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                 <p className="text-sm font-medium text-[#2A2222] tabular-nums">
                                                   {formatDateTimeVN(sub.submittedAt)}
                                                 </p>
+                                                {sub.program && <p className="text-xs font-semibold text-[#C8161D]">{sub.program}</p>}
                                                 {sub.note && (
                                                   <p className="text-xs text-[#6B5E5E]">
                                                     {sub.note}

@@ -5,6 +5,7 @@ export interface TimemarkMetadata {
   dealer: Dealer;
   tdvName: string;
   tdvPhone: string;
+  program: string;
   period: string;
   note?: string;
   photoIndex: number;
@@ -137,6 +138,7 @@ export function drawTimemarkOnCanvas(
   const row1Width = timeW + row1Gap + badgeW;
 
   ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
+  const programW = Math.ceil(ctx.measureText(meta.program).width);
   const dealerLine = truncateTextToWidth(ctx, dealerLineRaw, contentMaxWidth);
   const dealerW = Math.ceil(ctx.measureText(dealerLine).width);
 
@@ -153,7 +155,7 @@ export function drawTimemarkOnCanvas(
   const noteLine = noteRaw ? truncateTextToWidth(ctx, noteRaw, contentMaxWidth) : '';
   const noteW = noteLine ? Math.ceil(ctx.measureText(noteLine).width) : 0;
 
-  const naturalContentW = Math.max(row1Width, dealerW, addressW, tdvW, gpsW, noteW);
+  const naturalContentW = Math.max(row1Width, programW, dealerW, addressW, tdvW, gpsW, noteW);
   const finalContentW = Math.min(contentMaxWidth, naturalContentW);
   const boxW = finalContentW + padX * 2 + accentW + Math.round(6 * scale);
 
@@ -166,8 +168,7 @@ export function drawTimemarkOnCanvas(
   const totalTextH =
     row1H +
     gapHeader +
-    dealerH +
-    gapSmall +
+    (dealerH + gapSmall) * 2 +
     infoH * 3 +
     gapSmall * 2 +
     (noteLine ? gapSmall + infoH : 0);
@@ -222,6 +223,8 @@ export function drawTimemarkOnCanvas(
   // Row 2: Dealer Code + Name
   ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
   ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(meta.program, textX, cursorY, finalContentW);
+  cursorY += dealerH + gapSmall;
   ctx.fillText(dealerLine, textX, cursorY);
   cursorY += dealerH + gapSmall;
 

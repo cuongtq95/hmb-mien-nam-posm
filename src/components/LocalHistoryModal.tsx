@@ -86,6 +86,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                           <span className="text-[#C8161D] font-semibold">({item.dealerCode})</span>
                         </p>
                         <p className="text-xs text-[#6B5E5E] tabular-nums">
+                          {item.program && <strong className="block">{item.program}</strong>}
                           {formatDateTimeVN(item.submittedAt)} · {item.photoCount} ảnh
                         </p>
                       </div>

@@ -22,10 +22,15 @@ function doPost(e) {
     const db = SpreadsheetApp.openById(SHEET_ID);
     const sheet = db.getSheetByName('NghiemThu');
     if (b.action === 'dealers' || b.action === 'submit') {
+      const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
+        .slice(1).map(row => row[0].trim()).filter(Boolean))];
+      if (b.action === 'submit' && !programs.includes(b.program)) {
+        return reply({ok:false,error:'Chương trình không còn trong danh sách. Vui lòng tải lại danh sách và chọn lại trước khi chụp.'});
+      }
       const dealers = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
         .map(row => row.map(v => v.trim())).filter(r => r[0] && r[1])
         .map(([code,name,province,district,region,address]) => ({code,name,province,district,region,address}));
-      if (b.action === 'dealers') return reply({ok:true,dealers:dealers.map(d => ({...d,address:''}))});
+      if (b.action === 'dealers') return reply({ok:true,programs,dealers:dealers.map(d => ({...d,address:''}))});
       return submitReport(sheet,b,dealers.find(d => d.code === b.dealerCode && d.name === b.dealerName));
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
@@ -77,7 +82,7 @@ function submitReport(sheet,b,d) {
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
     sheet.appendRow([b.id,...[b.period,d.code,d.name,d.province,d.district,d.address,b.tdvName,b.tdvPhone,b.note].map(safe),
-      'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos)]);
+      'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos),safe(b.program)]);
     return reply({ok:true,id:b.id,receipt,photoCount:photos.length});
   } catch (err) {
     files.forEach(file => file.setTrashed(true));
