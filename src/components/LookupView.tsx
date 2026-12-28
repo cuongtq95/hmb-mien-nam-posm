@@ -28,7 +28,7 @@ function captureMonth(date: Date) {
 }
 
 function photoMonths(item: PosmSubmission) {
-  const months = new Set<string>();
+  const months = new Set((item.publicMonths ?? []).map(m => m.slice(3) + '-' + m.slice(0, 2)));
   for (const photo of item.photos ?? []) {
     if (!photo.capturedAt) continue;
     const date = new Date(photo.capturedAt);
@@ -197,9 +197,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
     }
     return Array.from(map.entries()).map(([period, items]) => ({
       period,
-      items: items.sort(
-        (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-      ),
+      items,
     }));
   }, [filteredDealerResults]);
 
@@ -325,7 +323,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
       {!demoMode && (
         <p className="text-sm text-[#6B5E5E]">
-          Chỉ tra cứu được phiếu đã gửi từ trình duyệt này. Trạng thái duyệt được cập nhật từ Google Sheets.
+          {mode === 'dealer' ? 'Xem phiếu từ mọi thiết bị. Ảnh và phản hồi riêng chỉ hiện trên trình duyệt đã gửi.'
+            : 'Tra cứu theo số điện thoại chỉ áp dụng cho phiếu gửi từ trình duyệt này. Để xem mọi phiếu, chọn Lịch sử.'}
         </p>
       )}
 
@@ -513,10 +512,10 @@ export const LookupView: React.FC<LookupViewProps> = ({
                               <div className="space-y-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                                   <span className="text-sm font-semibold text-[#1F1A1A] tabular-nums">
-                                    {formatDateTimeVN(item.submittedAt)}
+                                    {item.publicMonths ? item.dealerCode : formatDateTimeVN(item.submittedAt)}
                                   </span>
                                   <span className="text-xs text-[#7D6E6E]">
-                                    TDV: {item.tdvName}
+                                    {item.tdvName && 'TDV: ' + item.tdvName}
                                   </span>
                                   {item.photoCount > 0 && (
                                     <span className="text-xs text-[#7D6E6E] tabular-nums">

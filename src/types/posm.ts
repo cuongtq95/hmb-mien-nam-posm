@@ -63,6 +63,7 @@ export interface PosmSubmission {
   photos: SubmissionPhotoRef[];
   program?: string;
   receipt?: string;
+  publicMonths?: string[];
   isLocalOnly?: boolean;
 }
 

@@ -49,6 +49,7 @@ function doPost(e) {
     const db = SpreadsheetApp.openById(SHEET_ID);
     if (b.action === 'photoAddress') return photoAddress(b);
     const sheet = db.getSheetByName('NghiemThu');
+    if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode);
     if (b.action === 'dealers' || b.action === 'submit') {
       const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
         .slice(1).map(row => row[0].trim()).filter(Boolean))];
@@ -165,4 +166,19 @@ function submitReport(sheet,b,d) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function publicHistory(sheet, dealerCode) {
+  const c = reportColumns(sheet);
+  const code = String(dealerCode || '').trim().toUpperCase();
+  const rows = sheet.getDataRange().getDisplayValues().slice(1);
+  // Explicit public fields only. Never include receipt, links, contact details or notes.
+  const items = rows.filter(r => r[c.MaPhieu] && (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
+    .sort((a,b) => b[c.ThoiGianGui].localeCompare(a[c.ThoiGianGui]))
+    .map(r => ({
+      id: r[c.MaPhieu], dealerCode: r[c.MaDaiLy], dealerName: r[c.TenDaiLy],
+      program: r[c.ChuongTrinh], status: r[c.TrangThai], photoCount: Number(r[c.SoAnh]) || 0,
+      months: (r[c.ThangChup] || '').split(' · ').filter(m => /^(0[1-9]|1[0-2])\/\d{4}$/.test(m))
+    }));
+  return reply({ok:true,items});
 }

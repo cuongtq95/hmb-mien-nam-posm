@@ -157,7 +157,9 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const [historyJump, setHistoryJump] = useState(0);
   const handleJumpToDealerLookup = (submission: PosmSubmission) => {
+    setHistoryJump(n => n + 1);
     const matched = dealers.find((d) => d.code === submission.dealerCode) ?? {
       code: submission.dealerCode,
       name: submission.dealerName,
@@ -200,7 +202,6 @@ export function App() {
     <div className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
       <Header
         demoMode={demoMode}
-        localHistoryCount={localHistory.length}
         onOpenHistory={() => setIsHistoryOpen(true)}
       />
 
@@ -313,6 +314,7 @@ export function App() {
 
         {activeTab === 'tra-cuu' && (
           <LookupView
+            key={historyJump}
             programs={programs}
             dealers={dealers}
             demoMode={demoMode}

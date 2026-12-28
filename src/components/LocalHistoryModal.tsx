@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { History, X, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
-import { formatDateTimeVN } from '../utils/format';
+import { fetchPublicHistory, isDemoMode } from '../services/posmApi';
+import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
 interface LocalHistoryModalProps {
@@ -19,6 +20,37 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   onInspectInLookup,
   onPreviewPhotos,
 }) => {
+  const [shared, setShared] = useState(!isDemoMode());
+  const [items, setItems] = useState<PosmSubmission[]>([]);
+  const [query, setQuery] = useState('');
+  const [month, setMonth] = useState('');
+  const [program, setProgram] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen || !shared) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    const timer = window.setTimeout(() => controller.abort(), 25000);
+    let active = true;
+    fetchPublicHistory(undefined, controller.signal).then(rows => {
+      if (active) setItems(rows);
+    }).catch(() => {
+      if (active) setError('Không tải được lịch sử chung. Kiểm tra kết nối và chọn Tải lại.');
+    }).finally(() => {
+      window.clearTimeout(timer);
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, shared, refresh]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -29,6 +61,14 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+  const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
+    .sort((a,b) => (b.slice(3) + b.slice(0,2)).localeCompare(a.slice(3) + a.slice(0,2)));
+  const programs = [...new Set(items.map(row => row.program).filter(Boolean))];
+  const results = shared ? items.filter(row =>
+    (!month || row.publicMonths?.includes(month)) && (!program || row.program === program)
+    && normalizeText(row.dealerCode + ' ' + row.dealerName).includes(normalizeText(query))
+  ) : submissions;
+  const field = 'w-full min-w-0 min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-3 text-base';
 
   return (
     <div
@@ -40,13 +80,13 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white w-full max-w-lg max-h-[86dvh] rounded-2xl border border-[#EAE0E0] shadow-xl flex flex-col overflow-hidden">
+      <div className="bg-white w-full max-w-2xl max-h-[86dvh] rounded-2xl border border-[#EAE0E0] shadow-xl flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[#EFE6E6] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <History className="w-5 h-5 text-[#C8161D]" aria-hidden="true" />
             <h2 id="local-history-title" className="text-base sm:text-lg font-bold text-[#1F1A1A]">
-              Lịch sử trên máy
+              Lịch sử nghiệm thu
             </h2>
           </div>
 
@@ -62,17 +102,38 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-3 sm:p-5 overflow-y-auto space-y-4">
-          <p className="text-xs sm:text-sm text-[#6B5E5E]">
-            Xem kết quả duyệt mới nhất ở tab Tra cứu.
-          </p>
-
-          {submissions.length === 0 ? (
+          {!isDemoMode() && (
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <button aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>
+              <button aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({submissions.length})</button>
+              {shared && <button disabled={loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
+            </div>
+          )}
+          {shared && !loading && !error && (
+            <div className="space-y-2">
+              <input aria-label="Tìm trong lịch sử" placeholder="Tên hoặc mã đại lý" value={query} onChange={e => setQuery(e.target.value)} className={field} />
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <select className={field} aria-label="Chương trình trong lịch sử" value={program} onChange={e => setProgram(e.target.value)}>
+                  <option value="">Tất cả chương trình</option>
+                  {programs.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+                <select className={field} aria-label="Tháng chụp trong lịch sử" value={month} onChange={e => setMonth(e.target.value)}>
+                  <option value="">Tất cả tháng</option>
+                  {months.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <p className="text-sm text-[#6B5E5E]">{results.length} phiếu · Từ mọi thiết bị</p>
+            </div>
+          )}
+          {shared && loading ? <p role="status">Đang tải lịch sử…</p> :
+           shared && error ? <p role="alert">{error}</p> :
+           results.length === 0 ? (
             <div className="rounded-xl bg-[#FAF7F7] border border-[#EFE6E6] px-4 py-8 text-center text-sm text-[#7A6B6B]">
-              Chưa có lượt gửi nào trên thiết bị này.
+              {shared ? 'Không có phiếu phù hợp.' : 'Chưa có lượt gửi nào trong trình duyệt này.'}
             </div>
           ) : (
             <ul className="space-y-3">
-              {submissions.map((item) => {
+              {results.map((item) => {
                 const hasPhotos = item.photos.some((p) => p.localKey || p.url);
                 return (
                   <li
@@ -87,7 +148,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                         </p>
                         <p className="text-xs text-[#6B5E5E] tabular-nums">
                           {item.program && <strong className="block">{item.program}</strong>}
-                          {formatDateTimeVN(item.submittedAt)} · {item.photoCount} ảnh
+                          {item.publicMonths ? item.period : formatDateTimeVN(item.submittedAt)} · {item.photoCount} ảnh
                         </p>
                       </div>
                       <StatusBadge status={item.status} />

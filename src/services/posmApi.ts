@@ -79,6 +79,22 @@ export async function fetchCatalog(): Promise<{ dealers: Dealer[]; programs: str
   return { dealers: json.dealers, programs: json.programs };
 }
 
+type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {
+  months: string[];
+};
+
+export async function fetchPublicHistory(dealerCode?: string, signal?: AbortSignal): Promise<PosmSubmission[]> {
+  const result = await request({ action: 'publicHistory', dealerCode }, signal);
+  if (!Array.isArray(result.items)) throw new Error('Không tải được lịch sử chung.');
+  return result.items.map((row: PublicRow) => ({
+    id: row.id, dealerCode: row.dealerCode, dealerName: row.dealerName,
+    program: row.program, photoCount: row.photoCount, status: row.status,
+    publicMonths: row.months, period: row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng',
+    photos: [], note: '', tdvPhone: '', tdvName: '', submittedAt: '',
+    dealerProvince: '', dealerDistrict: '', dealerAddress: '',
+  }));
+}
+
 export async function lookupSubmissionsByDealer(dealerCode: string): Promise<PosmSubmission[]> {
   const normalizedCode = dealerCode.trim().toUpperCase();
   const localMatches = getLocalSubmissions().filter(
@@ -93,7 +109,18 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  return refreshStatuses(localMatches);
+  const [shared, local] = await Promise.all([
+    fetchPublicHistory(normalizedCode),
+    refreshStatuses(localMatches).catch(() => localMatches),
+  ]);
+  const own = new Map(local.map(item => [item.id, item]));
+  const combined = shared.map(row => {
+    const item = own.get(row.id);
+    if (!item) return row;
+    own.delete(row.id);
+    return { ...item, status: row.status };
+  });
+  return [...own.values(), ...combined];
 }
 
 export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmission[]> {

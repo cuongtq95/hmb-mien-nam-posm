@@ -3,13 +3,11 @@ import { History } from 'lucide-react';
 
 interface HeaderProps {
   demoMode: boolean;
-  localHistoryCount: number;
   onOpenHistory: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   demoMode,
-  localHistoryCount,
   onOpenHistory,
 }) => {
   const [logoError, setLogoError] = useState(false);
@@ -58,16 +56,11 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenHistory}
-            aria-label={`Lịch sử trên máy (${localHistoryCount} phiếu)`}
+            aria-label="Lịch sử nghiệm thu"
             className="inline-flex items-center gap-1.5 min-h-11 min-w-11 justify-center px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFF5F5] hover:bg-[#FCE8E9] border border-[#F4C7C9] text-[#B8141B] text-xs sm:text-sm font-semibold transition-colors active:scale-[0.98]"
           >
             <History className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className={localHistoryCount ? 'hidden min-[400px]:inline' : 'hidden min-[350px]:inline'}>Lịch sử</span>
-            {localHistoryCount > 0 && (
-              <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#C8161D] text-white text-[10px] font-bold tabular-nums">
-                {localHistoryCount}
-              </span>
-            )}
+            <span className="hidden min-[350px]:inline">Lịch sử</span>
           </button>
         </div>
       </div>
