@@ -1,13 +1,14 @@
-import {Followup,Retake} from './Field';
+import {Followup,Retake,useTeam} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
-import { PosmSubmission } from '../types/posm';
+import { Dealer,PosmSubmission } from '../types/posm';
 import { fetchHistoryPage, isDemoMode } from '../services/posmApi';
 import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
 interface LocalHistoryModalProps {
+  dealers:Dealer[];
   retake:Retake;
   isOpen: boolean;
   submissions: PosmSubmission[];
@@ -21,7 +22,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   submissions,
   onClose,
   onInspectInLookup,
-  retake, onPreviewPhotos,
+  dealers,retake, onPreviewPhotos,
 }) => {
   const [shared, setShared] = useState(!isDemoMode());
   const [items, setItems] = useState<PosmSubmission[]>([]);
@@ -115,13 +116,15 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
     },45000)
     return ()=>clearInterval(tick)
   },[items,isOpen,shared,loading,loadingMore])
+  const {area,rep,regional,controls}=useTeam(dealers,'posm:historyTeam',true)
   if (!isOpen) return null;
+  const codes=new Set(regional.filter(d=>!rep||d.repCode===rep).map(d=>d.code))
   const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
     .sort((a,b) => (b.slice(3) + b.slice(0,2)).localeCompare(a.slice(3) + a.slice(0,2)));
   const programs = [...new Set(items.map(row => row.program).filter(Boolean))];
   const needle = normalizeText(query);
   const results = shared ? indexed.filter(({item: row, search}) =>
-    (!month || row.publicMonths?.includes(month)) && (!program || row.program === program)
+    (!area || codes.has(row.dealerCode)) && (!month || row.publicMonths?.includes(month)) && (!program || row.program === program)
     && (!needle || search.includes(needle))
   ).map(entry => entry.item) : submissions;
   const field = 'w-full min-w-0 min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-3 text-base';
@@ -167,6 +170,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
           )}
           {shared && !loading && !error && (
             <div className="space-y-2">
+              {controls}
               <input aria-label="Tìm trong lịch sử" placeholder="Tên hoặc mã đại lý" value={query} onChange={e => setQuery(e.target.value)} className={field} />
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <select className={field} aria-label="Chương trình trong lịch sử" value={program} onChange={e => setProgram(e.target.value)}>

@@ -438,7 +438,7 @@ export function App() {
       </footer>
 
       {/* Modals */}
-      <LocalHistoryModal retake={retake}
+      <LocalHistoryModal dealers={dealers} retake={retake}
         isOpen={isHistoryOpen}
         submissions={localHistory}
         onClose={() => setIsHistoryOpen(false)}

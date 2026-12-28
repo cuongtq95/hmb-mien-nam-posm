@@ -1,4 +1,4 @@
-// Cap each preview so three photos plus the existing metadata fit in one Sheet cell.
+// Cap each preview to bound mobile transfer size and Drive preview cache use.
 export function makeThumbnail(source: HTMLCanvasElement | HTMLImageElement): string {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');

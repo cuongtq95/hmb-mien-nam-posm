@@ -100,31 +100,15 @@ export function Stats({data}:{data:ReturnType<typeof counts>}){
 
 type Props={dealers:Dealer[];program:string;onSelect?:(d:Dealer)=>void;programs?:string[];open?:Open;retake?:Retake}
 export function Field({dealers,program,onSelect,programs,open,retake}:Props){
-  const [{area,rep},setFilter]=useState<{area:string;rep:string}>(()=>{
-    try{return JSON.parse(localStorage.getItem('posm:field')||'null')||{area:'',rep:''}}catch{return {area:'',rep:''}}
-  })
-  const update=(area:string,rep:string)=>{
-    setFilter({area,rep})
-    try{localStorage.setItem('posm:field',JSON.stringify({area,rep}))}catch{/* optional */}
-  }
+  const {area,rep,controls,regional,reps}=useTeam(dealers,'posm:field')
   const [selected,pick]=useState('')
   const {rows,error,reload}=useReports()
-  const regional=dealers.filter(d=>d.region===area)
-  const reps=new Map(regional.filter(d=>d.repCode).map(d=>[d.repCode!,d.repName]))
   const list=regional.filter(d=>rep&&d.repCode===rep)
   const filter=onSelect?program:selected
   const reports=latest((rows||[]).filter(r=>!filter||r.program===filter))
   return <div className={onSelect?'space-y-3':panel+' mb-4'}>
     {!onSelect&&<div className="flex items-center justify-between"><h2 className="font-bold">Tiến độ theo TDV</h2><button className={action} onClick={reload}>Cập nhật</button></div>}
-    <div className="grid grid-cols-2 gap-2">
-      <Select title="Khu vực" values={regions} value={area} empty="Chọn khu vực" onChange={v=>update(v,'')}/>
-      <label className="text-xs font-semibold text-stone-600 min-w-0">TDV phụ trách
-        <select className="block w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>update(area,e.target.value)}>
-          <option value="">Chọn TDV</option>
-          {[...reps].map(([code,name])=><option value={code} key={code}>{name} · {code}</option>)}
-        </select>
-      </label>
-    </div>
+    {controls}
     {programs&&<Select title="Chương trình của TDV" values={programs} value={selected} onChange={pick}/>}
     {area&&!reps.size&&<p className="text-sm">Chưa phân công TDV tại khu vực này.</p>}
     {rep&&error&&<button className={action} onClick={reload}>{error}</button>}
@@ -141,4 +125,27 @@ export function Field({dealers,program,onSelect,programs,open,retake}:Props){
       })}
     </div>}
   </div>
+}
+export function useTeam(dealers:Dealer[],key:string,history=false){
+  const [{area,rep},setFilter]=useState<{area:string;rep:string}>(()=>{
+    try{return JSON.parse(localStorage.getItem(key)||'null')||{area:'',rep:''}}catch{return {area:'',rep:''}}
+  })
+  const update=(area:string,rep:string)=>{
+    setFilter({area,rep})
+    try{localStorage.setItem(key,JSON.stringify({area,rep}))}catch{/* optional */}
+  }
+  const regional=dealers.filter(d=>d.region===area)
+  const reps=new Map(regional.filter(d=>d.repCode).map(d=>[d.repCode!,d.repName]))
+  const controls=(
+    <div className="grid grid-cols-2 gap-2">
+      <Select title="Khu vực" values={regions} value={area} empty={history?"Tất cả":"Chọn khu vực"} onChange={v=>update(v,'')}/>
+      <label className="text-xs font-semibold text-stone-600 min-w-0">TDV phụ trách
+        <select className="block w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>update(area,e.target.value)}>
+          <option value="">{history?"Tất cả":"Chọn TDV"}</option>
+          {[...reps].map(([code,name])=><option value={code} key={code}>{name} · {code}</option>)}
+        </select>
+      </label>
+    </div>
+  )
+  return {area,rep,controls,regional,reps}
 }

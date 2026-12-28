@@ -54,7 +54,7 @@ function Review({row,session,open,reload,expired}:{row:Report;session:Session;op
     {error&&<p className="text-red-800" role="alert">{error}</p>}
     {saved?<p>Đã lưu · {saved}</p>:<>
       <div className="flex gap-2">
-        <button disabled={busy} className="flex-1 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
+        <button disabled={busy||row.status==="Đã duyệt"} className="flex-1 disabled:opacity-40 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
         <button disabled={busy} className={action+' flex-1'} onClick={()=>toggle(!reject)}>{reject?'Hủy':'Từ chối'}</button>
       </div>
       {reject&&<div className="space-y-2">
@@ -119,7 +119,7 @@ function Board({session,setSession,dealers,programs,open,dashboard,expired}:Prop
     {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard {...{team,map,allowed,scope,filtered,ranking}}/>:<>
       <h2 className="font-bold">Duyệt ảnh · {queue.length} phiếu</h2>
       <div className="grid sm:grid-cols-2 gap-3 items-start">
-        {queue.slice(0,limit).map(row=><Review key={row.id+row.status+row.reviewNote} {...{row,session,open,reload,expired}}/>)}
+        {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} {...{row,session,open,reload,expired}}/>)}
       </div>
       {limit<queue.length&&<button className={action} onClick={()=>more(limit+24)}>Xem thêm</button>}
     </>}
