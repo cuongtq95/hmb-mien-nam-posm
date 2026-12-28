@@ -35,13 +35,14 @@ function doPost(e) {
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
     const wanted = new Map(b.receipts.map(r => [r.id,r.receipt]));
+    const offset = hasFolderColumn(sheet) ? 1 : 0;
     const statuses = [];
     for (const row of sheet.getDataRange().getValues().slice(1)) {
       const receipt = wanted.get(row[0]);
       if (typeof receipt !== 'string' || receipt.length < 24) continue;
-      const first = JSON.parse(row[14] || '[]')[0];
+      const first = JSON.parse(row[14 + offset] || '[]')[0];
       if (first && (first.receipt || first.id) === receipt) {
-        statuses.push({id:row[0],status:row[10],reviewNote:row[11]});
+        statuses.push({id:row[0],status:row[10 + offset],reviewNote:row[11 + offset]});
       }
     }
     return reply({ok:true,statuses});
@@ -58,6 +59,13 @@ function privateChild(parent, name) {
     throw Error('Thư mục ảnh phải riêng tư.');
   }
   return child;
+}
+
+function hasFolderColumn(sheet) {
+  const headers = sheet.getRange('K1:L1').getDisplayValues()[0];
+  if (headers[0] === 'Thư mục ảnh' || headers[1] === 'TrangThai') return true;
+  if (headers[0] === 'TrangThai') return false;
+  throw Error('Kiểm tra cấu trúc bảng NghiemThu');
 }
 
 function submitReport(sheet,b,d) {
@@ -93,8 +101,10 @@ function submitReport(sheet,b,d) {
       return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:String(p.gps||'').slice(0,80),capturedAt:String(p.capturedAt||'').slice(0,40)};
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
+    const links = hasFolderColumn(sheet)
+      ? ['=HYPERLINK("https://drive.google.com/drive/folders/'+dealerFolder.getId()+'";"Xem ảnh")'] : [];
     sheet.appendRow([b.id,...[b.period,d.code,d.name,d.province,d.district,d.address,b.tdvName,b.tdvPhone,b.note].map(safe),
-      'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos),safe(b.program)]);
+      ...links,'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos),safe(b.program)]);
     return reply({ok:true,id:b.id,receipt,photoCount:photos.length});
   } catch (err) {
     files.forEach(file => file.setTrashed(true));
