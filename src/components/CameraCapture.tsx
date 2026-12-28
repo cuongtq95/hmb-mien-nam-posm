@@ -540,7 +540,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                     {formatTimeVN(now)} · {formatDateVN(now)}
                   </span>
                   <span className="px-1.5 py-[1px] rounded bg-[#C8161D] text-[8.5px] font-bold text-white whitespace-nowrap shrink-0">
-                    HMB POSM · {currentIndex}/{maxPhotos}
+                    POSM - HMB Miền Nam · {currentIndex}/{maxPhotos}
                   </span>
                 </div>
 
@@ -601,7 +601,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         <canvas ref={canvasRef} className="hidden" />
       </div>
 
-      {/* ZONE 3: Unified Control Deck — Fixed Bottom Deck in Portrait, Fixed Right Panel in Landscape */}
+      {/* ZONE 3: Unified Control Deck - Fixed Bottom Deck in Portrait, Fixed Right Panel in Landscape */}
       {!isLandscape ? (
         /* ================= PORTRAIT BOTTOM DECK (Consistent Height for Shooting & Confirming) ================= */
         <div key="portrait-bottom-deck" className="shrink-0 bg-[#141111] border-t border-white/10 px-3.5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-h-[124px] flex items-center z-20">

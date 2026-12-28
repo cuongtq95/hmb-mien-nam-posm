@@ -31,8 +31,8 @@ export const Header: React.FC<HeaderProps> = ({
           )}
           <span className="h-5 w-px bg-[#E5DADA] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="font-bold text-[#1F1A1A] text-sm sm:text-base tracking-tight leading-tight">
-              Nghiệm thu POSM
+            <p className="font-bold text-[#1F1A1A] text-[13px] min-[390px]:text-sm sm:text-base tracking-tight leading-tight text-balance">
+              POSM - HMB Miền Nam
             </p>
             <p className="sm:hidden flex items-center gap-1.5 mt-0.5 text-[11px] font-medium text-[#625858]">
               <span aria-hidden="true" className={`size-1.5 rounded-full ${demoMode ? 'bg-amber-500' : 'bg-emerald-600'}`} />

@@ -302,7 +302,7 @@ export function App() {
       <nav className="max-w-4xl w-full mx-auto bg-white sm:bg-transparent sm:px-6 sm:pt-3">
         <div
           role="tablist"
-          aria-label="Nghiệm thu POSM"
+          aria-label="POSM - HMB Miền Nam"
           className="flex items-center gap-1 border-b border-[#EAE0E0]"
         >
           <button
@@ -439,7 +439,7 @@ export function App() {
 
       {/* Footer */}
       <footer className="py-6 px-4 text-center text-xs text-[#8C7B7B]">
-        Hệ thống nghiệm thu trưng bày POSM · HMB Miền Nam
+        POSM - HMB Miền Nam
       </footer>
 
       {/* Modals */}

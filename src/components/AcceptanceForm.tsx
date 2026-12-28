@@ -274,7 +274,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
           <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-xs sm:text-sm text-[#4F4343] leading-relaxed">
-            Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1–3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
+            Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1 đến 3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
           </p>
         </div>
       )}

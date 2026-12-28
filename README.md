@@ -1,4 +1,4 @@
-# HMB Miền Nam — Nghiệm thu POSM
+# POSM - HMB Miền Nam
 
 Ứng dụng web chụp ảnh trưng bày POSM và tra cứu trạng thái nghiệm thu dành riêng cho đội ngũ trình dược viên (TDV) HMB Miền Nam. Dự án được tổ chức độc lập để triển khai lên tên miền riêng (ví dụ: `posm.hmbmiennam.vn`).
 
@@ -7,7 +7,7 @@
 1. **Nghiệm thu (Chụp ảnh trực tiếp từ camera)**
    - Tìm kiếm đại lý theo mã, tên, tỉnh/thành, quận/huyện hoặc khu vực (không phân biệt dấu tiếng Việt).
    - Nhập họ tên TDV, số điện thoại (kiểm tra định dạng SĐT Việt Nam) và ghi chú chung.
-   - Bắt buộc chụp trực tiếp bằng camera của thiết bị (`1–3 ảnh`), hỗ trợ chuyển camera trước/sau và tự động nén ảnh JPEG để tải nhanh qua 4G.
+   - Bắt buộc chụp trực tiếp bằng camera của thiết bị (`1 đến 3 ảnh`), hỗ trợ chuyển camera trước/sau và tự động nén ảnh JPEG để tải nhanh qua 4G.
    - Kiểm tra lại ảnh đã chụp, ghi chú từng ảnh và gửi phiếu nghiệm thu.
    - Sau khi xác nhận ảnh, chọn **Sửa thông tin** để xem lại biểu mẫu. Chọn **Xem lại … ảnh đã chụp** để trở về màn hình gửi mà không cần mở camera.
    - Đại lý, thông tin TDV và ghi chú chung đã được in trên ảnh. Chọn **Bỏ ảnh và sửa thông tin** để chụp lại với thông tin mới. Khi đổi đại lý, ứng dụng hỏi trước khi xóa ảnh và ghi chú chưa gửi. Ảnh chưa gửi chỉ được giữ trong phiên hiện tại, hãy tránh tải lại trang.
@@ -52,13 +52,13 @@ Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở
 ### Cài đặt cho môi trường mới
 
 1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
-   - ChuongTrinh — TenChuongTrinh, HuongDan. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
-   - DaiLy — MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
-   - NghiemThu — Chương trình, Tháng chụp, Mã đại lý, Tên đại lý, Số ảnh, Thư mục ảnh, Trạng thái, Ảnh 1, Ảnh 2, Ảnh 3, Phản hồi duyệt, Ghi chú, Họ tên TDV, Số điện thoại, Thời gian gửi, Đợt, Mã phiếu, Tỉnh thành, Quận huyện, Địa chỉ, LinkAnhJSON
+   - ChuongTrinh - TenChuongTrinh, HuongDan. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
+   - DaiLy - MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
+   - NghiemThu - Chương trình, Tháng chụp, Mã đại lý, Tên đại lý, Số ảnh, Thư mục ảnh, Trạng thái, Ảnh 1, Ảnh 2, Ảnh 3, Phản hồi duyệt, Ghi chú, Họ tên TDV, Số điện thoại, Thời gian gửi, Đợt, Mã phiếu, Tỉnh thành, Quận huyện, Địa chỉ, LinkAnhJSON
 2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại.
 3. Triển khai ứng dụng web chạy dưới tài khoản chủ, cho phép bất kỳ ai gọi API. Không chia sẻ trực tiếp bảng hoặc thư mục cho người dùng web.
 4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Chạy npm run build và phát hành dist.
-5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Trong NghiemThu, bấm **Xem ảnh** ở cột F để mở thư mục theo chương trình và đại lý. Mở trực tiếp từng ảnh của phiếu ở H–J. Chọn một trong sáu trạng thái ở G, nhập phản hồi ở K và kiểm tra cảnh báo GPS ở L. Mã phiếu nằm ở Q. Liên kết chỉ mở được với tài khoản có quyền xem thư mục.
+5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Trong NghiemThu, bấm **Xem ảnh** ở cột F để mở thư mục theo chương trình và đại lý. Mở trực tiếp từng ảnh của phiếu ở H đến J. Chọn một trong sáu trạng thái ở G, nhập phản hồi ở K và kiểm tra cảnh báo GPS ở L. Mã phiếu nằm ở Q. Liên kết chỉ mở được với tài khoản có quyền xem thư mục.
 
 ## Triển khai lên tên miền riêng
 
