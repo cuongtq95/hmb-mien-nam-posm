@@ -61,7 +61,8 @@ export function App() {
   // Local history & lightbox
   const [localHistory, setLocalHistory] = useState<PosmSubmission[]>(() => getLocalSubmissions());
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [lightboxSubmission, setLightboxSubmission] = useState<PosmSubmission | null>(null);
+  const [lightbox, setLightbox] = useState<{item: PosmSubmission; index: number} | null>(null);
+  const openPhoto = (item: PosmSubmission, index: number) => setLightbox({item, index});
 
   // Deep-link state into Lookup tab
   const [lookupInitialMode, setLookupInitialMode] = useState<LookupMode>('dealer');
@@ -335,7 +336,7 @@ export function App() {
               onLookupByDealer={lookupSubmissionsByDealer}
               onLookupByPhone={lookupSubmissionsByPhone}
               onRetakeForDealer={changeDealer}
-              onPreviewSubmissionPhotos={setLightboxSubmission}
+              onPreviewSubmissionPhotos={openPhoto}
             />
           </Suspense>
         )}
@@ -352,12 +353,13 @@ export function App() {
         submissions={localHistory}
         onClose={() => setIsHistoryOpen(false)}
         onInspectInLookup={handleJumpToDealerLookup}
-        onPreviewPhotos={setLightboxSubmission}
+        onPreviewPhotos={openPhoto}
       />
 
       <PhotoLightboxModal
-        submission={lightboxSubmission}
-        onClose={() => setLightboxSubmission(null)}
+        submission={lightbox?.item ?? null}
+        startIndex={lightbox?.index ?? 0}
+        onClose={() => setLightbox(null)}
       />
     </div>
   );

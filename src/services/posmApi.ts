@@ -142,11 +142,9 @@ export function fetchReportPhoto(id: string, index: number): Promise<string> {
   return task;
 }
 
-export function warmPhoto(item: PosmSubmission, index = 0) {
-  const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (network?.saveData || network?.effectiveType?.includes('2g') || pendingImages.size ||
-      !item.publicMonths || item.photos[index]?.localKey || index >= item.photoCount) return;
-  void fetchReportPhoto(item.id, index).catch(() => {});
+export async function fetchPreviews(ids: string[]): Promise<{ id: string; thumbs: string[] }[]> {
+  const result = await request({ action: 'previews', ids }, AbortSignal.timeout?.(20000));
+  return result.items;
 }
 
 async function downloadPhoto(id: string, index: number, signal: AbortSignal): Promise<string> {
@@ -159,6 +157,7 @@ async function downloadPhoto(id: string, index: number, signal: AbortSignal): Pr
 
 type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {
   months: string[];
+  thumbs?: string[];
   submittedAt?: string;
   period?: string;
 };
@@ -173,7 +172,7 @@ function readPublicRows(result: { items: PublicRow[] }): PosmSubmission[] {
   return result.items.map((row: PublicRow) => ({
     id: row.id, dealerCode: row.dealerCode, dealerName: row.dealerName,
     program: row.program, photoCount: row.photoCount, status: row.status,
-    publicMonths: row.months, period: row.period || (row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng'),
+    thumbs: row.thumbs, publicMonths: row.months, period: row.period || (row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng'),
     photos: [], note: '', tdvPhone: '', tdvName: '', submittedAt: row.submittedAt || '',
     dealerProvince: '', dealerDistrict: '', dealerAddress: '',
   }));
@@ -203,7 +202,7 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
     const item = own.get(row.id);
     if (!item) return row;
     own.delete(row.id);
-    return { ...item, status: row.status };
+    return { ...item, thumbs: row.thumbs, status: row.status };
   });
   return [...own.values(), ...combined];
 }
@@ -232,7 +231,7 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
   return readPublicRows(result).map(row => {
     const item = own.get(row.id);
     if (!item) return row;
-    return { ...item, status: row.status, period: row.period, publicMonths: row.publicMonths };
+    return { ...item, thumbs: row.thumbs, status: row.status, period: row.period, publicMonths: row.publicMonths };
   });
 }
 
@@ -299,6 +298,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
       note: photo.note.trim(),
       capturedAt: photo.capturedAt,
       location: photo.gps,
+      thumb: photo.thumb,
       dataUrl: photo.dataUrl,
     })),
   });

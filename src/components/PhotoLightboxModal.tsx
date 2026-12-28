@@ -2,22 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
 import { loadPhotoDataUrl } from '../services/localStorageDb';
-import { fetchReportPhoto, forgetPhoto, warmPhoto, isDemoMode } from '../services/posmApi';
+import { fetchReportPhoto, forgetPhoto, isDemoMode } from '../services/posmApi';
 
 interface PhotoLightboxModalProps {
   submission: PosmSubmission | null;
+  startIndex: number;
   onClose: () => void;
 }
 
-export function PhotoLightboxModal({ submission, onClose }: PhotoLightboxModalProps) {
+export function PhotoLightboxModal({ submission, startIndex, onClose }: PhotoLightboxModalProps) {
   if (!submission) return null;
-  return <Gallery key={submission.id} item={submission} onClose={onClose} />;
+  return <Gallery key={submission.id} item={submission} startIndex={startIndex} onClose={onClose} />;
 }
 
-function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void }) {
+function Gallery({ item, startIndex, onClose }: { item: PosmSubmission; startIndex: number; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cache = useRef(new Map<number, string>());
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(startIndex);
   const [zoom, setZoom] = useState(false);
   const [retry, setRetry] = useState(0);
   const [src, setSrc] = useState('');
@@ -101,12 +102,16 @@ function Gallery({ item, onClose }: { item: PosmSubmission; onClose: () => void 
               }}>Thử lại</button>
             </div>
           ) : src ? (
-            <img decoding="async" src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onLoad={() => warmPhoto(item, index + 1)} onError={() => setError(true)}
+            <img decoding="async" src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onError={() => setError(true)}
               onClick={() => setZoom(!zoom)}
               className={zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full max-h-[70dvh] object-contain cursor-zoom-in'} />
           ) : (
-            <div role="status" className="flex min-h-[38dvh] items-center justify-center gap-2 text-sm">
-              <Loader2 className="animate-spin" /> Đang tải ảnh {index + 1}…
+            <div role="status" className="relative flex min-h-[38dvh] items-center justify-center text-sm">
+              {item.thumbs?.[index] && (
+                <img className="absolute inset-0 h-full w-full object-contain" alt="" src={'data:image/jpeg;base64,' + item.thumbs[index]} />
+              )}
+              <span className="relative flex items-center gap-2 rounded-full bg-black/75 px-4 py-2">
+              <Loader2 className="animate-spin" /> Đang tải ảnh gốc {index + 1}…</span>
             </div>
           )}
         </div>

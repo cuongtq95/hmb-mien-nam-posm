@@ -49,6 +49,7 @@ function doPost(e) {
     const db = SpreadsheetApp.openById(SHEET_ID);
     if (b.action === 'photoAddress') return photoAddress(b);
     const sheet = db.getSheetByName('NghiemThu');
+    if (b.action === 'previews') return reportPreviews(sheet, b.ids);
     if (b.action === 'publicPhoto') return publicPhoto(sheet, b);
     if (b.action === 'lookupByPhone') {
       const phone = lookupPhone(b.phone);
@@ -150,7 +151,7 @@ function submitReport(sheet,b,d) {
       const file = folders.get(months[i]).createFile(blob);
       files.push(file);
       const p = b.photos[i];
-      return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:[p.location.latitude.toFixed(5),p.location.longitude.toFixed(5)].join(', '),accuracy:p.location.accuracy,fixTime:p.location.timestamp,month:months[i],capturedAt:String(p.capturedAt||'').slice(0,40)};
+      return {receipt,thumb:previewJpeg(p.thumb),id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:[p.location.latitude.toFixed(5),p.location.longitude.toFixed(5)].join(', '),accuracy:p.location.accuracy,fixTime:p.location.timestamp,month:months[i],capturedAt:String(p.capturedAt||'').slice(0,40)};
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
@@ -180,20 +181,46 @@ function lookupPhone(value) {
   return /^0[35789]\d{8}$/.test(digits) ? digits : '';
 }
 
+function previewJpeg(data) {
+  return typeof data === 'string' && data.length <= 8000 && /^\/9j\/[A-Za-z0-9+/]+=*$/.test(data) ? data : '';
+}
+
+function readPreviews(raw) {
+  try {
+    return JSON.parse(raw).slice(0,3).map(p => previewJpeg(p.thumb));
+  } catch (_) { return []; }
+}
+
+function reportPreviews(sheet, ids) {
+  if (!Array.isArray(ids) || ids.length > 12) return reply({ok:false});
+  const c = reportColumns(sheet);
+  const wanted = new Set(ids);
+  const items = sheet.getDataRange().getValues().slice(1)
+    .filter(r => wanted.has(r[c.MaPhieu]))
+    .map(r => ({id:r[c.MaPhieu], thumbs:readPreviews(r[c.LinkAnhJSON])}));
+  return reply({ok:true,items});
+}
+
 function publicHistory(sheet, dealerCode, phone) {
   const c = reportColumns(sheet);
   const code = String(dealerCode || '').trim().toUpperCase();
   const rows = sheet.getDataRange().getDisplayValues().slice(1);
+  let budget = 120000;
   // Explicit public fields only. Never include receipt, links, contact details or notes.
   const items = rows.filter(r => r[c.MaPhieu] &&
       (!phone || lookupPhone(r[c.SoDienThoai]) === phone) && (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
     .sort((a,b) => b[c.ThoiGianGui].localeCompare(a[c.ThoiGianGui]))
-    .map(r => ({
+    .map(r => {
+      const thumbs = budget > 0 ? readPreviews(r[c.LinkAnhJSON]) : undefined;
+      if (thumbs) budget -= thumbs.join('').length;
+      return {
+      thumbs,
       ...(phone ? {submittedAt:r[c.ThoiGianGui], period:r[c.Dot]} : {}),
       id: r[c.MaPhieu], dealerCode: r[c.MaDaiLy], dealerName: r[c.TenDaiLy],
       program: r[c.ChuongTrinh], status: r[c.TrangThai], photoCount: Number(r[c.SoAnh]) || 0,
       months: (r[c.ThangChup] || '').split(' · ').filter(m => /^(0[1-9]|1[0-2])\/\d{4}$/.test(m))
-    }));
+      };
+    });
   return reply({ok:true,items});
 }
 

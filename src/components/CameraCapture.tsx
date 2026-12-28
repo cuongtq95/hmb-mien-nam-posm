@@ -1,3 +1,4 @@
+import { makeThumbnail } from '../utils/thumbnail';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   ArrowLeft,
@@ -210,6 +211,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       });
       setPendingPhoto({
         id: 'photo-' + capturedAt.getTime() + '-' + Math.random().toString(36).slice(2, 6),
+        thumb: makeThumbnail(canvas),
         dataUrl: canvas.toDataURL('image/jpeg', JPEG_QUALITY),
         capturedAt: frame.capturedAt, note: '', width: canvas.width, height: canvas.height,
         gps: frame.gps, address,

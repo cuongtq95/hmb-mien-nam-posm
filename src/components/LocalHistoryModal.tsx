@@ -1,7 +1,8 @@
+import { PhotoStrip } from './PhotoStrip';
 import React, { useEffect, useRef, useState } from 'react';
-import { History, X, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { History, X, ExternalLink } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
-import { fetchPublicHistory, isDemoMode, warmPhoto } from '../services/posmApi';
+import { fetchPublicHistory, isDemoMode } from '../services/posmApi';
 import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
@@ -10,7 +11,7 @@ interface LocalHistoryModalProps {
   submissions: PosmSubmission[];
   onClose: () => void;
   onInspectInLookup: (submission: PosmSubmission) => void;
-  onPreviewPhotos: (submission: PosmSubmission) => void;
+  onPreviewPhotos: (submission: PosmSubmission, index: number) => void;
 }
 
 export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
@@ -172,17 +173,9 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                       <p className="text-xs text-[#5E5050] line-clamp-2">{item.note}</p>
                     )}
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                       {hasPhotos && (
-                        <button
-                          type="button"
-                          onPointerEnter={() => warmPhoto(item)}
-                          onClick={() => onPreviewPhotos(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#FFF5F5] border border-[#E6DADA] text-[#5E5050] text-xs font-semibold"
-                        >
-                          <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Xem ảnh</span>
-                        </button>
+                        <PhotoStrip item={item} onOpen={onPreviewPhotos} />
                       )}
                       <button
                         type="button"

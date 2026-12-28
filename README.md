@@ -45,7 +45,7 @@ Lịch sử và tra cứu theo đại lý hiển thị công khai mã phiếu, m
 
 Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở trang. Mỗi lần mở đều kiểm tra lại với Google Sheets. Nút Tải lại danh sách cập nhật thủ công. Lịch sử chung dùng lại kết quả trong 30 giây hoặc đến khi gửi phiếu mới, có thể bấm Tải lại để cập nhật ngay.
 
-Ảnh công khai dùng lại trong cùng tab tối đa 5 phút với giới hạn tổng cộng 10 triệu ký tự dữ liệu ảnh. Trình xem giữ riêng ảnh của phiếu đang mở. Khi thiết bị báo tiết kiệm dữ liệu hoặc mạng 2G, trang tắt tính năng tải trước ảnh. Không thay đổi bản gốc trên Drive.
+Ảnh công khai dùng lại trong cùng tab tối đa 5 phút với giới hạn tổng cộng 10 triệu ký tự dữ liệu ảnh. Trình xem giữ riêng ảnh của phiếu đang mở. Lịch sử và tra cứu dùng ảnh JPEG thu nhỏ tối đa 200 px được tạo sau khi đóng dấu và lưu cùng LinkAnhJSON. Danh sách dài tải bổ sung theo nhóm tối đa 12 phiếu gần màn hình. Chỉ khi chọn ảnh hoặc chuyển ảnh trong trình xem, web mới tải bản gốc tương ứng. Không thay đổi bản gốc trên Drive.
 
 ### Cài đặt cho môi trường mới
 

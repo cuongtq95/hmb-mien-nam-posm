@@ -29,6 +29,7 @@ export interface GpsCoords {
 export interface CapturedPhoto {
   id: string;
   dataUrl: string;
+  thumb?: string;
   capturedAt: string; // ISO string
   note: string;
   width: number;
@@ -64,6 +65,7 @@ export interface PosmSubmission {
   program?: string;
   receipt?: string;
   publicMonths?: string[];
+  thumbs?: string[];
   isLocalOnly?: boolean;
 }
 

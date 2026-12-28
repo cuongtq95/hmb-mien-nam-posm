@@ -1,4 +1,4 @@
-import { warmPhoto } from '../services/posmApi';
+import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Store,
@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   Search,
-  Image as ImageIcon,
   MessageSquare,
 } from 'lucide-react';
 import { Dealer, LookupMode, PosmStatus, PosmSubmission } from '../types/posm';
@@ -49,7 +48,7 @@ interface LookupViewProps {
   onLookupByDealer: (dealerCode: string) => Promise<PosmSubmission[]>;
   onLookupByPhone: (phone: string) => Promise<PosmSubmission[]>;
   onRetakeForDealer: (dealer: Dealer | null) => void;
-  onPreviewSubmissionPhotos: (submission: PosmSubmission) => void;
+  onPreviewSubmissionPhotos: (submission: PosmSubmission, index: number) => void;
 }
 
 interface DealerPeriodGroup {
@@ -126,14 +125,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
     () => dealerResults.filter(matchesFilters),
     [dealerResults, matchesFilters]
   );
-
-  // Give quick filter changes time to settle before warming just the first visible report.
-  const firstReport = filteredDealerResults[0];
-  useEffect(() => {
-    if (mode !== 'dealer' || !firstReport || isLoadingDealer) return;
-    const timer = window.setTimeout(() => warmPhoto(firstReport), 450);
-    return () => window.clearTimeout(timer);
-  }, [firstReport, isLoadingDealer, mode]);
 
   // Phone dashboard filters
   const [selectedPeriod, setSelectedPeriod] = useState<string>('ALL');
@@ -556,17 +547,9 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                 )}
                               </div>
 
-                              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                              <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
                                 {hasViewablePhotos && (
-                                  <button
-                                    type="button"
-                                    onPointerEnter={() => warmPhoto(item)}
-                                    onClick={() => onPreviewSubmissionPhotos(item)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF5F5] hover:bg-[#FCE8E9] border border-[#EBDADA] text-[#7A3538] text-xs font-semibold transition-colors"
-                                  >
-                                    <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                                    <span>Xem ảnh</span>
-                                  </button>
+                                  <PhotoStrip item={item} onOpen={onPreviewSubmissionPhotos} />
                                 )}
                                 <StatusBadge status={item.status} />
                               </div>
@@ -840,7 +823,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      if (!isExpanded) warmPhoto(dealerEntry.latestSubmission);
                                       toggleExpand(dealerEntry.key);
                                     }}
                                     aria-expanded={isExpanded}
@@ -905,19 +887,9 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                   </p>
                                                 )}
                                               </div>
-                                              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                                              <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
                                                 {hasPhotos && (
-                                                  <button
-                                                    type="button"
-                                                    onPointerEnter={() => warmPhoto(sub)}
-                                                    onClick={() =>
-                                                      onPreviewSubmissionPhotos(sub)
-                                                    }
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#FFF5F5] border border-[#E6DADA] text-[#7A3538] text-xs font-semibold"
-                                                  >
-                                                    <ImageIcon className="w-3.5 h-3.5" />
-                                                    <span>Xem ảnh</span>
-                                                  </button>
+                                                  <PhotoStrip item={sub} onOpen={onPreviewSubmissionPhotos} />
                                                 )}
                                                 <StatusBadge status={sub.status} />
                                               </div>
