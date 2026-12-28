@@ -69,7 +69,11 @@ export function useReports(session?:Session,expired?:()=>void) {
     document.addEventListener('visibilitychange',poll)
     return ()=>{active=false;clearInterval(timer);window.removeEventListener('online',poll);document.removeEventListener('visibilitychange',poll)}
   },[session,version])
-  return {rows,error,reload:()=>refresh(n=>n+1)}
+  function onSaved(id:string,status:Report['status'],reviewNote:string){
+    setRows(prev=>prev?.map(r=>r.id===id?{...r,status,reviewNote}:r)??null)
+    refresh(n=>n+1)
+  }
+  return {rows,error,reload:()=>refresh(n=>n+1),onSaved}
 }
 
 export function latest(rows:Report[]){

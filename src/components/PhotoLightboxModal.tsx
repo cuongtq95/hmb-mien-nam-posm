@@ -7,15 +7,16 @@ import { fetchReportPhoto, forgetPhoto, isDemoMode } from '../services/posmApi';
 interface PhotoLightboxModalProps {
   submission: PosmSubmission | null;
   startIndex: number;
+  children?: React.ReactNode;
   onClose: () => void;
 }
 
-export function PhotoLightboxModal({ submission, startIndex, onClose }: PhotoLightboxModalProps) {
+export function PhotoLightboxModal({ submission, startIndex, onClose, children }: PhotoLightboxModalProps) {
   if (!submission) return null;
-  return <Gallery key={submission.id} item={submission} startIndex={startIndex} onClose={onClose} />;
+  return <Gallery key={submission.id} item={submission} startIndex={startIndex} onClose={onClose}>{children}</Gallery>;
 }
 
-function Gallery({ item, startIndex, onClose }: { item: PosmSubmission; startIndex: number; onClose: () => void }) {
+function Gallery({ item, startIndex, onClose, children }: { children?:React.ReactNode; item: PosmSubmission; startIndex: number; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cache = useRef(new Map<number, string>());
   const [index, setIndex] = useState(startIndex);
@@ -83,7 +84,7 @@ function Gallery({ item, startIndex, onClose }: { item: PosmSubmission; startInd
         <div className="flex items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold truncate">{item.dealerName} ({item.dealerCode})</h2>
-            <p className="text-xs text-stone-600 truncate">{item.program} · {item.period}</p>
+            <p className="text-xs text-stone-600 truncate">{[item.program,item.period].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')}</p>
           </div>
           <button aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className="p-3 disabled:opacity-40"
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
@@ -120,6 +121,7 @@ function Gallery({ item, startIndex, onClose }: { item: PosmSubmission; startInd
           <span>Ảnh {index + 1}/{count}</span>
           <button className="p-3 text-red-700 disabled:opacity-30" disabled={index + 1 >= count} onClick={() => select(index + 1)}>Ảnh sau</button>
         </div>
+        {children&&<div className="shrink-0 max-h-[38dvh] overflow-y-auto px-3 pb-3 space-y-2 text-sm">{children}</div>}
         {photo?.note && <p className="px-4 pb-3 text-sm max-h-20 overflow-auto break-words">{photo.note}</p>}
       </div>
     </dialog>

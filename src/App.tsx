@@ -428,7 +428,7 @@ export function App() {
           </Suspense>
         )}
         {(activeTab==='duyet'||activeTab==='dashboard')&&<Suspense fallback={<p>Đang mở quản lý…</p>}>
-          <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'} open={openPhoto}/>
+          <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'}/>
         </Suspense>}
       </main>
 

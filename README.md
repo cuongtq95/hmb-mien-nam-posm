@@ -74,3 +74,5 @@ Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở
 - Duyệt đạt ghi Đã duyệt vào G. Từ chối ghi Yêu cầu chụp lại và lý do công khai vào K. Giao diện đồng bộ khi mở và định kỳ 45 giây khi đang xem. Mã vùng giới hạn API quản trị. Ảnh, lịch sử và phản hồi vẫn công khai. Phân công cố định giúp tránh chọn nhầm, không xác thực danh tính người chụp.
 - Tiến độ dùng danh mục KH hiện tại và phiếu mới nhất của mỗi KH trong kỳ theo giờ Việt Nam. Tuần bắt đầu thứ Hai. Độ phủ bằng số KH đã chụp chia tổng KH. Tỷ lệ đạt và trả lại tính trên KH đã chụp. Đã duyệt, Đã đối chiếu bảng hiệu và Đã thanh toán được tính đạt. Cần bổ sung và Yêu cầu chụp lại được tính trả lại.
 - Kiểm thử bằng node tests/management.cjs và npm run build.
+
+Trong **Tiến độ**, chọn một khu vực trên biểu đồ hoặc một dòng TDV để xem khách hàng theo trạng thái. Bộ lọc chương trình và kỳ báo cáo vẫn được áp dụng. Mở ảnh thu nhỏ để xem từng ảnh gốc. Duyệt hoặc từ chối áp dụng cho toàn bộ phiếu đang mở. Nếu có nhiều phiếu, các phiếu cũ nằm ở mục **Phiếu khác trong kỳ** và không thay đổi số khách đã chụp.
