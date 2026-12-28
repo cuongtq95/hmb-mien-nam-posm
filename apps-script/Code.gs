@@ -285,6 +285,22 @@ function submitReport(sheet,b,d) {
       lock.releaseLock();
     }
     const lockMs = Date.now()-start;
+    // A concurrent execution can still see an empty JSON cell in its Sheets read cache.
+    // Match only this exact private draft, and keep all cache I/O outside ScriptLock.
+    if (fingerprint) {
+      const key = 'committed:' + fingerprint;
+      try {
+        if (hit) {
+          for (let i=0; i<4; i++) {
+            const saved = cache.get(key);
+            if (saved) return reply({ok:true,id:b.id,receipt:saved,photoCount:photos.length,replayed:true});
+            Utilities.sleep(150);
+          }
+        } else {
+          cache.put(key,receipt,120);
+        }
+      } catch (_) { /* Sheets remains authoritative on a cache miss. */ }
+    }
     if (hit) return previousReport(sheet,b,columns) || reply({ok:false,error:'Hãy gửi lại cùng mã phiếu.'});
     return reply({ok:true,id:b.id,receipt,photoCount:photos.length,lockMs});
   } finally {
