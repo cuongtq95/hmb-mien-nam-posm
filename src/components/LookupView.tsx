@@ -217,10 +217,19 @@ export const LookupView: React.FC<LookupViewProps> = ({
     return Array.from(set);
   }, [phoneResults]);
 
+  const phoneWithLocation = useMemo(() => {
+    const catalog = new Map(dealers.map(d => [d.code.trim().toUpperCase(), d]));
+    return phoneResults.map(item => {
+      const dealer = catalog.get(item.dealerCode.trim().toUpperCase());
+      return { ...item, dealerProvince: dealer?.province || item.dealerProvince,
+        dealerDistrict: dealer?.district || item.dealerDistrict };
+    });
+  }, [phoneResults, dealers]);
+
   // Mode 2: Filter by period & search text first (for status chip counts & KPIs)
   const phonePeriodAndQueryFiltered = useMemo(() => {
     const q = normalizeText(resultQuery);
-    return phoneResults.filter((sub) => {
+    return phoneWithLocation.filter((sub) => {
       if (!matchesFilters(sub)) return false;
       if (selectedPeriod !== 'ALL' && sub.period !== selectedPeriod) return false;
       if (!q) return true;
@@ -229,7 +238,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
       );
       return hay.includes(q);
     });
-  }, [phoneResults, matchesFilters, selectedPeriod, resultQuery]);
+  }, [phoneWithLocation, matchesFilters, selectedPeriod, resultQuery]);
 
   // Group into Period -> Dealer items to determine latest submission per dealer-period
   const phoneGroupedBeforeStatus = useMemo<DealerPeriodGroup[]>(() => {
@@ -522,7 +531,10 @@ export const LookupView: React.FC<LookupViewProps> = ({
                               <div className="space-y-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                                   <span className="text-sm font-semibold text-[#1F1A1A] tabular-nums">
-                                    {item.publicMonths ? item.dealerCode : formatDateTimeVN(item.submittedAt)}
+                                    {item.id}
+                                    <span className="block text-xs font-medium text-stone-600">
+                                      {item.submittedAt ? formatDateTimeVN(item.submittedAt).slice(0, 16) : item.period}
+                                    </span>
                                   </span>
                                   <span className="text-xs text-[#7D6E6E]">
                                     {item.tdvName && 'TDV: ' + item.tdvName}

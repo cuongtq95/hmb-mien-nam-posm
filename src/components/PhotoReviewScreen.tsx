@@ -166,7 +166,8 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
                 {photo.gps && (
                   <p className="text-[11px] text-[#6B5E5E] tabular-nums">
                     {formatGpsLine(photo.gps)}
-                    <span className="block">Google Maps (ước tính) · {photo.address}</span>
+                    <span className="block">{photo.address ? 'Google Maps (ước tính) · ' + photo.address : 'Đã ghi tọa độ GPS'}</span>
+                    {photo.gps.accuracy > 50 && <strong className="block text-amber-800 bg-amber-100 p-1">GPS ±{Math.ceil(photo.gps.accuracy)} m · Đối chiếu bảng hiệu</strong>}
                   </p>
                 )}
               </div>
@@ -266,7 +267,7 @@ export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
           Đã gửi nghiệm thu thành công
         </h1>
         <p className="text-sm text-[#6B5E5E]">
-          Phiếu đã được lưu vào hệ thống và lịch sử trên thiết bị này.
+          {submission.storageWarning ? 'Máy chủ đã nhận phiếu. Không thể cập nhật đầy đủ lịch sử trên máy.' : 'Phiếu đã được lưu vào hệ thống và lịch sử trên thiết bị này.'}
         </p>
       </div>
 

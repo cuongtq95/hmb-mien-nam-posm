@@ -280,7 +280,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
       )}
 
       <p className="text-xs leading-relaxed text-[#6B5E5E]">
-        Bật vị trí chính xác để chụp (sai số tối đa 50 m). Khi chụp, tọa độ được gửi đến Google Maps để ước tính địa chỉ in trên ảnh.
+        GPS ≤ 50 m cho phép chụp ngay. Trên 50 m đến 150 m, đợi 5 giây và chụp rõ bảng hiệu. Khi có mạng, tọa độ được gửi tới Google Maps để ước tính địa chỉ.
       </p>
       <p className="text-sm text-[#92400E] bg-amber-50 rounded-xl p-3">
         <strong>Ảnh sẽ được công khai khi gửi.</strong> Ai cũng có thể tra cứu bằng SĐT TDV và xem ảnh, kể cả tên, số điện thoại TDV, vị trí, địa chỉ và ghi chú in trên ảnh.

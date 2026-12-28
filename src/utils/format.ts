@@ -99,6 +99,6 @@ export function generateSubmissionId(): string {
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
     now.getHours()
   )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const rand = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(4, '0').slice(-4).toUpperCase();
   return `HMB-${stamp}-${rand}`;
 }

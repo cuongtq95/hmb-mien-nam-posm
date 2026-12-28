@@ -29,6 +29,9 @@ interface CameraCaptureProps {
   existingPhotos: CapturedPhoto[];
   maxPhotos?: number;
   onCapturePhoto: (photo: CapturedPhoto) => void;
+  onAddress: (photo: CapturedPhoto) => void;
+  onRetake: (id: string) => void;
+  draftError: string;
   onBack: () => void;
   onFinishToReview: () => void;
 }
@@ -56,9 +59,12 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   tdvPhone,
   program,
   generalNote,
-  existingPhotos,
+  existingPhotos: photos,
   maxPhotos = 3,
   onCapturePhoto,
+  onAddress,
+  onRetake,
+  draftError,
   onBack,
   onFinishToReview,
 }) => {
@@ -77,7 +83,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const [isFlashing, setIsFlashing] = useState(false);
 
   // Instant post-capture confirmation state inside the same stage (zero layout jump)
-  const [pendingPhoto, setPendingPhoto] = useState<CapturedPhoto | null>(null);
+  const [pendingId, setPendingId] = useState('');
+  const pendingPhoto = photos.find(p => p.id === pendingId);
+  const existingPhotos = pendingPhoto ? photos.slice(0, -1) : photos;
 
   // Live clock and device location
   const [now, setNow] = useState<Date>(() => new Date());
@@ -149,20 +157,24 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  // Freeze the frame and location together while resolving the address.
-  const [frame, setFrame] = useState<{ gps: GpsCoords; capturedAt: string; preview: string } | null>(null);
-  const [mapError, setMapError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [started, setStarted] = useState(() => performance.now());
+  const [indoorAllowed, setIndoorAllowed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIndoorAllowed(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [started]);
+
   const [gpsAttempt, setGpsAttempt] = useState(0);
-  const paused = !!frame || !!pendingPhoto;
+
   const requestGps = () => {
     setGps(null);
     setGpsStatus('locating');
+    setIndoorAllowed(false);
+    setStarted(performance.now());
     setGpsAttempt(n => n + 1);
   };
 
   useEffect(() => {
-    if (paused) return;
     if (!navigator.geolocation) {
       setGpsStatus('unavailable');
       return;
@@ -173,7 +185,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       navigator.geolocation.getCurrentPosition(({ coords, timestamp }) => {
         if (!active) return;
         const { latitude, longitude, accuracy } = coords;
-        const fix = { latitude, longitude, accuracy, timestamp: Math.floor(timestamp) };
+        const received = Date.now();
+        // Normalize sub-second clock skew without making old samples fresh.
+        const sample = Math.floor(timestamp);
+        const fix = { latitude, longitude, accuracy,
+          timestamp: sample > received + 1000 ? 0 : Math.min(sample, received) };
         setGps(fix);
         setGpsStatus(usableFix(fix, Date.now()) ? 'ready' : 'locating');
         timer = window.setTimeout(locate, 4000);
@@ -186,42 +202,19 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     }
     locate();
     return () => { active = false; window.clearTimeout(timer); };
-  }, [gpsAttempt, paused]);
+  }, [gpsAttempt]);
 
-  const gpsReady: boolean = usableFix(gps, Date.now());
-  const hint = gpsReady ? 'Chụp rõ kệ POSM và bảng hiệu cửa hàng'
+  const indoor = !!gps && gps.accuracy > 50;
+  const elapsed = () => Math.floor(performance.now() - started);
+  const gpsReady = usableFix(gps && { ...gps, waitedMs: indoorAllowed ? elapsed() : 0 }, Date.now());
+  const hint = gpsReady ? indoor
+    ? `GPS ±${Math.ceil(gps!.accuracy)} m · Chụp rõ bảng hiệu để đối chiếu`
+    : 'Chụp rõ kệ POSM và bảng hiệu cửa hàng'
     : gpsStatus === 'denied' ? 'Cho phép truy cập vị trí chính xác rồi nhấn GPS để thử lại'
     : gpsStatus === 'unavailable' ? 'Bật định vị và nhấn GPS để thử lại'
-    : gps && gps.accuracy > 50 ? `Sai số ±${Math.ceil(gps.accuracy)} m. Cần ≤ 50 m để chụp`
+    : gps && gps.accuracy > 150 ? `Sai số ±${Math.ceil(gps.accuracy)} m. Cần ≤ 150 m để chụp`
+    : indoor && !indoorAllowed ? `GPS ±${Math.ceil(gps!.accuracy)} m · Đợi thêm ${Math.max(1, Math.ceil((5000 - elapsed()) / 1000))} giây`
     : 'Đang lấy vị trí mới để mở nút chụp…';
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!frame || !canvas || !ctx) return;
-    let active = true;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 18000);
-    resolvePhotoAddress(frame.gps, frame.capturedAt, controller.signal).then(address => {
-      if (!active) return;
-      const capturedAt = new Date(frame.capturedAt);
-      drawTimemarkOnCanvas(ctx, canvas.width, canvas.height, {
-        dealer, tdvName, tdvPhone, program, period: capturePeriod(capturedAt),
-        note: generalNote, photoIndex: currentIndex, maxPhotos, capturedAt, gps: frame.gps, address,
-      });
-      setPendingPhoto({
-        id: 'photo-' + capturedAt.getTime() + '-' + Math.random().toString(36).slice(2, 6),
-        thumb: makeThumbnail(canvas),
-        dataUrl: canvas.toDataURL('image/jpeg', JPEG_QUALITY),
-        capturedAt: frame.capturedAt, note: '', width: canvas.width, height: canvas.height,
-        gps: frame.gps, address,
-      });
-      setFrame(null);
-    }).catch(() => {
-      if (active) setMapError(true);
-    }).finally(() => window.clearTimeout(timer));
-    return () => { active = false; controller.abort(); window.clearTimeout(timer); };
-  }, [frame, attempt, dealer, tdvName, tdvPhone, program, generalNote, currentIndex, maxPhotos]);
 
   const stopStream = useCallback(() => {
     cameraReqIdRef.current += 1;
@@ -320,7 +313,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     }
 
     const capturedDate = new Date();
-    if (paused || !usableFix(gps, capturedDate.getTime())) return;
+    const position = gps && { ...gps, waitedMs: elapsed() };
+    if (pendingPhoto || photos.length >= maxPhotos || !gpsReady || !usableFix(position, capturedDate.getTime())) return;
     const srcW = video.videoWidth;
     const srcH = video.videoHeight;
 
@@ -362,29 +356,46 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, targetW, targetH);
     ctx.restore();
 
-    setMapError(false);
-    setFrame({ gps, capturedAt: capturedDate.toISOString(), preview: canvas.toDataURL('image/jpeg', 0.85) });
-    setGps(null);
-    setGpsStatus('locating');
+    // The original frame belongs only to this shot, including after a second shutter press.
+    const raw = document.createElement('canvas');
+    raw.width = targetW;
+    raw.height = targetH;
+    const rawCtx = raw.getContext('2d');
+    if (rawCtx) rawCtx.drawImage(canvas, 0, 0);
+    const id = crypto.randomUUID();
+    const stamp = (output: HTMLCanvasElement, address: string): CapturedPhoto => {
+      drawTimemarkOnCanvas(output.getContext('2d')!, targetW, targetH, {
+        dealer, tdvName, tdvPhone, program, period: capturePeriod(capturedDate),
+        note: generalNote, photoIndex: currentIndex, maxPhotos, capturedAt: capturedDate,
+        gps: position, address,
+      });
+      return { id, address, gps: position, capturedAt: capturedDate.toISOString(), note: '',
+        width: targetW, height: targetH, thumb: makeThumbnail(output),
+        dataUrl: output.toDataURL('image/jpeg', JPEG_QUALITY) };
+    };
+    const shot = stamp(canvas, '');
+    onCapturePhoto(shot);
+    setPendingId(id);
+    if (rawCtx && navigator.onLine) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 3000);
+      resolvePhotoAddress(position, shot.capturedAt, controller.signal).then(address => {
+        if (!controller.signal.aborted) onAddress(stamp(raw, address));
+      }).catch(() => { /* The GPS-stamped copy is already usable. */ })
+        .finally(() => window.clearTimeout(timeout));
+    }
     setIsFlashing(true);
     window.setTimeout(() => setIsFlashing(false), 120);
   };
 
   const handleRetakePending = () => {
-    setPendingPhoto(null);
+    if (pendingPhoto) onRetake(pendingPhoto.id);
+    setPendingId('');
   };
 
-  const handleKeepAndTakeMore = () => {
-    if (!pendingPhoto) return;
-    onCapturePhoto(pendingPhoto);
-    setPendingPhoto(null);
-  };
+  const handleKeepAndTakeMore = () => setPendingId('');
 
   const handleConfirmAndReview = () => {
-    if (pendingPhoto) {
-      onCapturePhoto(pendingPhoto);
-      setPendingPhoto(null);
-    }
     stopStream();
     onFinishToReview();
   };
@@ -435,9 +446,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    gpsReady
+                    gpsReady && !indoor
                       ? 'bg-[#22C55E]'
-                      : gpsStatus === 'locating'
+                      : indoor || gpsStatus === 'locating'
                       ? 'bg-[#FBBF24] animate-pulse'
                       : 'bg-[#94A3B8]'
                   }`}
@@ -496,14 +507,19 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           />
         )}
 
+        {pendingPhoto && pendingPhoto.gps.accuracy > 50 && (
+          <div className="absolute top-2 inset-x-2 z-30 rounded-xl bg-amber-300 text-stone-900 p-2 text-xs font-bold text-center">
+            GPS ±{Math.ceil(pendingPhoto.gps.accuracy)} m · Cần đối chiếu bảng hiệu
+          </div>
+        )}
         {/* Shutter Flash */}
         {isFlashing && <div className="absolute inset-0 bg-white/70 pointer-events-none z-30" />}
 
         {/* Compact Top Hint Pill when shooting */}
         {isStreamReady && !cameraError && !pendingPhoto && (
-          <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-black/55 border border-white/10 backdrop-blur-xs max-w-[92%]">
+          <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-10 w-max px-3 py-1 rounded-full bg-black/55 border border-white/10 backdrop-blur-xs max-w-[92%]">
             <p className="text-[11px] text-white/90 font-medium text-center">
-              {hint}
+              <span className={indoor ? 'text-amber-300 font-bold' : ''}>{hint}</span>
             </p>
           </div>
         )}
@@ -533,7 +549,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   {dealer.code} · {dealer.name}
                 </p>
 
-                <p className="text-[9.5px] text-white/85 leading-tight truncate">Địa chỉ từ Google Maps sau khi chụp</p>
+                <p className="text-[9.5px] text-white/85 leading-tight truncate">Chụp ngay với GPS · Maps chạy ngầm</p>
 
                 <p className="text-[9.5px] text-white/85 leading-tight truncate tabular-nums">
                   TDV: {tdvName.trim()} · {sanitizePhone(tdvPhone)} · {capturePeriod(now)}
@@ -745,9 +761,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      gpsReady
+                      gpsReady && !indoor
                         ? 'bg-[#22C55E]'
-                        : gpsStatus === 'locating'
+                        : indoor || gpsStatus === 'locating'
                         ? 'bg-[#FBBF24] animate-pulse'
                         : 'bg-[#94A3B8]'
                     }`}
@@ -853,20 +869,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           )}
         </div>
       )}
-      {frame && (
-        <dialog ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
-          onCancel={() => setFrame(null)} className="m-auto bg-black text-white p-4 rounded-xl text-center">
-          <img src={frame.preview} alt="Ảnh vừa chụp" className="max-h-[60dvh] mx-auto object-contain" />
-          <p className="my-3 text-sm" role="status">
-            {mapError ? 'Chưa lấy được địa chỉ. Kiểm tra mạng và thử lại với ảnh này.' : 'Đang lấy địa chỉ từ Google Maps…'}
-          </p>
-          {mapError && <button className="rounded-lg bg-red-700 p-3" onClick={() => {
-            setMapError(false);
-            setAttempt(n => n + 1);
-          }}>Thử lại</button>}
-          <button className="p-3" onClick={() => setFrame(null)}>Chụp lại</button>
-        </dialog>
-      )}
+      {draftError && <p role="alert" className="absolute top-16 inset-x-4 z-50 rounded-xl p-2 bg-red-800 text-white text-xs">{draftError}</p>}
     </main>
   );
 };

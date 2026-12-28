@@ -17,7 +17,9 @@ export interface TimemarkMetadata {
 
 export function usableFix(gps: GpsCoords | null, time: number): gps is GpsCoords {
   return !!gps && Math.abs(gps.latitude) <= 90 && Math.abs(gps.longitude) <= 180 &&
-    gps.accuracy >= 0 && gps.accuracy <= 50 && time >= gps.timestamp && time - gps.timestamp <= 10000;
+    gps.accuracy >= 0 && gps.accuracy <= 150 &&
+    (gps.accuracy <= 50 || (gps.waitedMs ?? 0) >= 5000) &&
+    time >= gps.timestamp && time - gps.timestamp <= 10000;
 }
 
 export function formatGpsLine(gps: GpsCoords): string {
@@ -98,7 +100,9 @@ export function drawTimemarkOnCanvas(
   const timeText = `${formatTimeVN(meta.capturedAt)} · ${formatDateVN(meta.capturedAt)}`;
   const badgeText = `HMB POSM · ${meta.photoIndex}/${meta.maxPhotos}`;
   const dealerLineRaw = `${meta.dealer.code} · ${meta.dealer.name}`;
-  const addressRaw = 'Google Maps (ước tính): ' + meta.address;
+  const addressRaw = meta.address ? 'Google Maps (ước tính): ' + meta.address : 'Vị trí theo tọa độ GPS';
+  const warning = meta.gps.accuracy > 50
+    ? `CẢNH BÁO ±${Math.ceil(meta.gps.accuracy)} m · Đối chiếu bảng hiệu` : '';
   const tdvLineRaw = `TDV: ${meta.tdvName.trim()} · ${sanitizePhone(meta.tdvPhone)} · ${meta.period}`;
   const gpsLineRaw = formatGpsLine(meta.gps);
   const noteRaw = meta.note?.trim() ? `Ghi chú: ${meta.note.trim()}` : '';
@@ -129,6 +133,7 @@ export function drawTimemarkOnCanvas(
     if (last < 0 || ctx.measureText(lines[last] + ' ' + word).width > contentMaxWidth) lines.push(word);
     else lines[last] += ' ' + word;
   }
+  if (warning) lines.push(warning);
   const addressW = Math.max(...lines.map(line => Math.ceil(ctx.measureText(line).width)));
 
   const tdvLine = truncateTextToWidth(ctx, tdvLineRaw, contentMaxWidth);
@@ -217,10 +222,17 @@ export function drawTimemarkOnCanvas(
   ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   for (const line of lines) {
+    if (warning && line === warning) {
+      ctx.fillStyle = '#FFB020';
+      ctx.fillRect(textX - 1, cursorY - 1, finalContentW + 2, infoH + 1);
+      ctx.fillStyle = '#281700';
+      ctx.font = `800 ${infoFontSize}px ${fontFamily}`;
+    }
     ctx.fillText(line, textX, cursorY, finalContentW);
     cursorY += infoH + gapSmall;
   }
 
+  ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
   // Row 4: TDV Name · Phone · Period
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.fillText(tdvLine, textX, cursorY);

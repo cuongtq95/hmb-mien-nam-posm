@@ -24,6 +24,7 @@ export interface GpsCoords {
   longitude: number;
   accuracy: number;
   timestamp: number;
+  waitedMs?: number;
 }
 
 export interface CapturedPhoto {
@@ -67,9 +68,15 @@ export interface PosmSubmission {
   publicMonths?: string[];
   thumbs?: string[];
   isLocalOnly?: boolean;
+  storageWarning?: boolean;
 }
 
-export interface SubmitPosmPayload {
+export interface DraftIdentity {
+  id: string;
+  retryKey: string;
+}
+
+export interface SubmitPosmPayload extends DraftIdentity {
   program: string;
   period: string;
   dealer: Dealer;

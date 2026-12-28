@@ -2,7 +2,7 @@ import { PhotoStrip } from './PhotoStrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
-import { fetchPublicHistory, isDemoMode } from '../services/posmApi';
+import { fetchHistoryPage, isDemoMode } from '../services/posmApi';
 import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
@@ -32,6 +32,28 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const lastRead = useRef({ time: 0, refresh: -1, local: submissions });
+  const [next, setNext] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
+  const [moreError, setMoreError] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
+  async function loadMore() {
+    if (next == null || loadingMore) return;
+    const current = generation.current;
+    setMoreError(false);
+    setLoadingMore(true);
+    try {
+      const page = await fetchHistoryPage(next, AbortSignal.timeout?.(25000));
+      if (generation.current !== current) return;
+      setItems(existing => [...new Map([...existing, ...page.rows].map(row => [row.id, row])).values()]);
+      setNext(page.next);
+      setTotal(page.total);
+    } catch {
+      if (generation.current === current) setMoreError(true);
+    } finally {
+      if (generation.current === current) setLoadingMore(false);
+    }
+  }
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -41,15 +63,20 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
       setLoading(false);
       return;
     }
+    generation.current++;
+    setLoadingMore(false);
+    setMoreError(false);
     const controller = new AbortController();
     setLoading(true);
     setError('');
     const timer = window.setTimeout(() => controller.abort(), 25000);
     let active = true;
-    fetchPublicHistory(undefined, controller.signal).then(rows => {
+    fetchHistoryPage(0, controller.signal).then(({ rows, next, total }) => {
       if (active) {
         lastRead.current = { time: Date.now(), refresh, local: submissions };
         setItems(rows);
+        setNext(next);
+        setTotal(total);
       }
     }).catch(() => {
       if (active) setError('Không tải được lịch sử chung. Kiểm tra kết nối và chọn Tải lại.');
@@ -137,6 +164,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                 </select>
               </div>
               <p className="text-sm text-[#6B5E5E]">{results.length} phiếu · Từ mọi thiết bị</p>
+              {next != null && <p className="text-xs text-stone-600">Đang lọc trong {items.length}/{total} phiếu đã tải.</p>}
             </div>
           )}
           {shared && loading ? <p role="status">Đang tải lịch sử…</p> :
@@ -193,6 +221,12 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                 );
               })}
             </ul>
+          )}
+          {shared && !loading && !error && next != null && (
+            <button type="button" onClick={loadMore} disabled={loadingMore}
+              className="rounded-xl border border-red-200 py-3 w-full text-red-700 font-semibold text-sm">
+              {loadingMore ? 'Đang tải…' : moreError ? 'Thử tải thêm lần nữa' : 'Tải thêm phiếu'}
+            </button>
           )}
         </div>
       </div>

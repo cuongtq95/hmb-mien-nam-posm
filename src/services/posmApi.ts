@@ -1,10 +1,9 @@
 import { GpsCoords, Dealer, PosmSubmission, SubmitPosmPayload } from '../types/posm';
 import {
   getLocalSubmissions,
-  saveLocalSubmission,
-  savePhotoDataUrl,
+  finishDraft, deleteDraft,
 } from './localStorageDb';
-import { generateSubmissionId, normalizeLookupPhone, sanitizePhone } from '../utils/format';
+import { normalizeLookupPhone, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
@@ -79,11 +78,11 @@ export function savedCatalog(): Catalog | null {
   return null;
 }
 
-export function fetchCatalog() {
-  return pendingCatalog ??= loadCatalog().finally(() => { pendingCatalog = undefined; });
+export function fetchCatalog(refresh = false) {
+  return pendingCatalog ??= loadCatalog(refresh).finally(() => { pendingCatalog = undefined; });
 }
 
-async function loadCatalog(): Promise<Catalog> {
+async function loadCatalog(refresh: boolean): Promise<Catalog> {
   if (isDemoMode()) {
     const { SAMPLE_DEALERS } = await import('../data/sampleData');
     return { dealers: SAMPLE_DEALERS, programs: ["Trưng bày kệ POSM (mẫu)","Lắp đặt bảng hiệu (mẫu)","Trưng bày standee (mẫu)"] };
@@ -95,7 +94,7 @@ async function loadCatalog(): Promise<Catalog> {
   delete page.posmCatalog;
   const response = await startup;
   if (startup && !response?.ok) throw new Error('Không kết nối được danh sách đại lý. Vui lòng tải lại.');
-  const json = response ? await response.json() : await request({ action: 'dealers' }, AbortSignal.timeout?.(22000));
+  const json = response ? await response.json() : await request({ action: 'dealers', refresh }, AbortSignal.timeout?.(22000));
   if (json.ok === false || !Array.isArray(json.dealers)) {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
@@ -161,6 +160,15 @@ type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'prog
   submittedAt?: string;
   period?: string;
 };
+
+export async function fetchHistoryPage(offset: number, signal?: AbortSignal) {
+  const result = await request({ action: 'publicHistory', offset }, signal);
+  return {
+    rows: readPublicRows(result),
+    next: typeof result.nextOffset === 'number' ? result.nextOffset as number : null,
+    total: Number(result.total ?? result.items.length),
+  };
+}
 
 export async function fetchPublicHistory(dealerCode?: string, signal?: AbortSignal): Promise<PosmSubmission[]> {
   const result = await request({ action: 'publicHistory', dealerCode }, signal);
@@ -237,21 +245,13 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
 
 export async function submitPosmReport(payload: SubmitPosmPayload): Promise<PosmSubmission> {
   const submittedAt = new Date().toISOString();
-  const id = generateSubmissionId();
-
-  // Always persist photos in IndexedDB so local history can preview captured images offline
-  const photoRefs = await Promise.all(
-    payload.photos.map(async (photo, idx) => {
-      const localKey = `${id}_photo_${idx + 1}`;
-      await savePhotoDataUrl(localKey, photo.dataUrl);
-      return {
-        id: photo.id,
-        note: photo.note.trim() || undefined,
-        capturedAt: photo.capturedAt,
-        localKey,
-      };
-    })
-  );
+  const id = payload.id;
+  const photoRefs = payload.photos.map((photo, idx) => ({
+    id: photo.id,
+    note: photo.note.trim() || undefined,
+    capturedAt: photo.capturedAt,
+    localKey: id + '_photo_' + (idx + 1),
+  }));
 
   if (isDemoMode()) {
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -273,7 +273,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
       photos: photoRefs,
       isLocalOnly: true,
     };
-    saveLocalSubmission(submission);
+    await finishDraft(submission, payload);
     return submission;
   }
 
@@ -281,6 +281,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
   // Using text/plain avoids CORS preflight issues with Google Apps Script Web Apps
   const json = await request({
     action: 'submit',
+    retryKey: payload.retryKey,
     id,
     program: payload.program,
     period: payload.period,
@@ -301,7 +302,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
       thumb: photo.thumb,
       dataUrl: photo.dataUrl,
     })),
-  });
+  }, AbortSignal.timeout?.(90000));
 
   if (json.id !== id || typeof json.receipt !== 'string' || json.receipt.length < 24 || json.photoCount !== photoRefs.length) {
     throw new Error('Chưa xác nhận đủ ảnh. Hãy tra cứu phiếu trước khi gửi lại.');
@@ -327,6 +328,10 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     isLocalOnly: false,
   };
 
-  saveLocalSubmission(submission);
+  try { await finishDraft(submission, payload); }
+  catch {
+    submission.storageWarning = true;
+    await deleteDraft(id).catch(() => {});
+  }
   return submission;
 }

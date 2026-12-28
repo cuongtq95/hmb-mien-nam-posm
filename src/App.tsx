@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useRef, useLayoutEffect, useState, useEffect, useCallback } from 'react';
 import { Header } from './components/Header';
 import { AcceptanceForm } from './components/AcceptanceForm';
 import { PhotoReviewScreen, SubmitSuccessScreen } from './components/PhotoReviewScreen';
@@ -6,13 +6,15 @@ import { LocalHistoryModal } from './components/LocalHistoryModal';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import {
   CapturedPhoto,
+  DraftIdentity,
   CaptureStage,
   Dealer,
   LookupMode,
   MainTab,
   PosmSubmission,
 } from './types/posm';
-import { capturePeriod } from './utils/format';
+import { CameraCapture } from './components/CameraCapture';
+import { capturePeriod, generateSubmissionId } from './utils/format';
 import {
   fetchCatalog,
   savedCatalog,
@@ -22,12 +24,12 @@ import {
   submitPosmReport,
 } from './services/posmApi';
 import {
+  deleteDraft, latestDraft, pruneMedia, saveDraft,
   getLocalSubmissions,
   getSavedTdvProfile,
   saveTdvProfile,
 } from './services/localStorageDb';
 
-const CameraCapture = lazy(() => import('./components/CameraCapture').then(m => ({ default: m.CameraCapture })));
 const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
 
 export function App() {
@@ -69,11 +71,11 @@ export function App() {
   const [lookupInitialDealer, setLookupInitialDealer] = useState<Dealer | null>(null);
   const [lookupInitialPhone, setLookupInitialPhone] = useState<string>('');
 
-  const loadDealers = useCallback(async () => {
+  const loadDealers = useCallback(async (refresh = false) => {
     setRefreshing(true);
     setDealerError(null);
     try {
-      const catalog = await fetchCatalog();
+      const catalog = await fetchCatalog(refresh);
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
     } catch (err) {
@@ -93,8 +95,75 @@ export function App() {
     saveTdvProfile({ name: tdvName, phone: tdvPhone });
   }, [tdvName, tdvPhone]);
 
+  const [identity, setIdentity] = useState<DraftIdentity | null>(null);
+  const [draftError, setDraftError] = useState('');
+  const [restored, setRestored] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const sending = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const network = () => setOnline(navigator.onLine);
+    window.addEventListener('online', network);
+    window.addEventListener('offline', network);
+    latestDraft().then(draft => {
+      if (!active || !draft?.photos.length) return;
+      setIdentity({ id: draft.id, retryKey: draft.retryKey });
+      setProgram(draft.program);
+      setSelectedDealer(draft.dealer);
+      setTdvName(draft.tdvName);
+      setTdvPhone(draft.tdvPhone);
+      setNote(draft.note);
+      setCapturedPhotos(draft.photos);
+      setRestored(true);
+      setCaptureStage('review');
+    }).catch(() => {
+      if (active) setDraftError('Không đọc được bản nháp. Kiểm tra bộ nhớ trình duyệt.');
+    }).finally(() => {
+      if (active) {
+        setHydrated(true);
+        void pruneMedia().catch(() => {});
+      }
+    });
+    return () => {
+      active = false;
+      window.removeEventListener('online', network);
+      window.removeEventListener('offline', network);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!identity || !selectedDealer) return;
+    let active = true;
+    setSaved(false);
+    saveDraft({ ...identity, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
+      .then(() => {
+        if (active) { setSaved(true); setDraftError(''); }
+      }).catch(() => {
+        if (active) setDraftError('Không lưu được bản nháp. Đừng đóng trang trước khi gửi thành công.');
+      });
+    return () => { active = false; };
+  }, [identity, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
+
   const handleCapturePhoto = (photo: CapturedPhoto) => {
-    setCapturedPhotos((prev) => [...prev, photo]);
+    if (!identity) setIdentity({ id: generateSubmissionId(), retryKey: crypto.randomUUID() });
+    setCapturedPhotos(prev => [...prev, photo]);
+    setSubmitError(null);
+  };
+
+  const enrichPhoto = (photo: CapturedPhoto) => {
+    if (sending.current) return;
+    setCapturedPhotos(prev => prev.some(p => p.id === photo.id)
+      ? prev.map(p => p.id === photo.id ? { ...photo, note: p.note } : p) : prev);
+  };
+
+  const resetDraft = () => {
+    if (identity) void deleteDraft(identity.id).catch(() => setDraftError('Không xóa được bản nháp trên máy.'));
+    setIdentity(null);
+    setRestored(false);
+    setCapturedPhotos([]);
   };
 
   const handleUpdatePhotoNote = (photoId: string, photoNote: string) => {
@@ -107,7 +176,10 @@ export function App() {
     const next = capturedPhotos.filter((photo) => photo.id !== photoId);
     setCapturedPhotos(next);
     setSubmitError(null);
-    if (!next.length) setCaptureStage('form');
+    if (!next.length) {
+      resetDraft();
+      setCaptureStage('form');
+    }
   };
 
   // Dealer, TDV and general note are already printed on every confirmed JPEG.
@@ -122,17 +194,23 @@ export function App() {
       if (!window.confirm(message)) return false;
     }
     if (clearNote) setNote('');
-    setCapturedPhotos([]);
+    resetDraft();
     setSubmitError(null);
     return true;
   };
 
   const handleSubmitReport = async () => {
-    if (isSubmitting || !program || !selectedDealer || capturedPhotos.length === 0) return;
+    if (sending.current || !identity || !program || !selectedDealer || capturedPhotos.length === 0) return;
+    if (!demoMode && !navigator.onLine) {
+      setSubmitError('Chưa có mạng. Hãy gửi lại khi có kết nối.');
+      return;
+    }
+    sending.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
       const submission = await submitPosmReport({
+        ...identity,
         program,
         period,
         dealer: selectedDealer,
@@ -141,6 +219,9 @@ export function App() {
         note,
         photos: capturedPhotos,
       });
+      setIdentity(null);
+      setRestored(false);
+      setDraftError('');
       setLastSubmitted(submission);
       setProgram('');
       setLocalHistory(getLocalSubmissions());
@@ -148,8 +229,11 @@ export function App() {
       setNote('');
       setCaptureStage('success');
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Gửi phiếu thất bại. Vui lòng thử lại.');
+      const message = err instanceof Error && !(err instanceof TypeError) && err.name !== 'TimeoutError'
+        ? err.message : 'Chưa nhận được xác nhận từ máy chủ.';
+      setSubmitError(message + ' Kiểm tra mạng và gửi lại với cùng mã phiếu.');
     } finally {
+      sending.current = false;
       setIsSubmitting(false);
     }
   };
@@ -180,10 +264,9 @@ export function App() {
     setActiveTab('tra-cuu');
   };
 
-  // Full-screen Camera Mode replaces chrome cleanly (identical to Ferrolip POSM)
+  if (!hydrated) return <p role="status" className="p-5 text-center">Đang mở phiên nghiệm thu…</p>;
   if (activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer) {
     return (
-      <Suspense fallback={<p role="status" className="p-6 text-center">Đang mở camera…</p>}>
         <CameraCapture
           dealer={selectedDealer}
           tdvName={tdvName}
@@ -193,6 +276,9 @@ export function App() {
           existingPhotos={capturedPhotos}
           maxPhotos={3}
           onCapturePhoto={handleCapturePhoto}
+          onAddress={enrichPhoto}
+          onRetake={id => setCapturedPhotos(prev => prev.filter(p => p.id !== id))}
+          draftError={draftError}
           onBack={() => {
             if (capturedPhotos.length > 0) {
               setCaptureStage('review');
@@ -202,7 +288,6 @@ export function App() {
           }}
           onFinishToReview={() => setCaptureStage('review')}
         />
-      </Suspense>
     );
   }
 
@@ -265,6 +350,16 @@ export function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        {activeTab === 'nghiem-thu' && (identity || draftError || !online) && (
+          <div role="status" className="mb-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm">
+            {identity && <p className="font-semibold break-words">
+              {restored ? 'Đã khôi phục' : 'Bản nháp'} · {identity.id}
+            </p>}
+            {draftError ? <p className="text-red-700">{draftError}</p> : identity &&
+              <p className="text-stone-600">{saved ? 'Đã lưu trên máy' : 'Đang lưu…'} · {capturedPhotos.length}/3 ảnh</p>}
+            {!online && <p className="text-amber-800">Đang ngoại tuyến. Bạn vẫn có thể chụp đủ ảnh và gửi khi có mạng.</p>}
+          </div>
+        )}
         {activeTab === 'nghiem-thu' && captureStage === 'form' && (
           <AcceptanceForm
             dealers={dealers}
@@ -282,7 +377,7 @@ export function App() {
             onSelectDealer={changeDealer}
             photoCount={capturedPhotos.length}
             onDiscardPhotos={() => discardPhotos()}
-            onReloadDealers={loadDealers}
+            onReloadDealers={() => loadDealers(true)}
             onChangeTdvName={setTdvName}
             onChangeTdvPhone={setTdvPhone}
             onChangeNote={setNote}

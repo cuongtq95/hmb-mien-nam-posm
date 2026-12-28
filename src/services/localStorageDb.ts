@@ -1,4 +1,4 @@
-import { PosmSubmission, TdvProfile } from '../types/posm';
+import { PosmSubmission, TdvProfile, SubmitPosmPayload } from '../types/posm';
 
 const LOCAL_SUBMISSIONS_KEY = import.meta.env.VITE_APPS_SCRIPT_URL?.trim()
   ? 'hmb_posm_live_submissions_v1'
@@ -26,19 +26,86 @@ function openMediaDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function savePhotoDataUrl(key: string, dataUrl: string): Promise<void> {
-  try {
+const draftPrefix = 'draft:' + LOCAL_SUBMISSIONS_KEY + ':';
+let writes: Promise<void> = Promise.resolve();
+
+// Serialize writes so a slow GPS enrichment or note edit cannot resurrect a deleted draft.
+function mutate(change: (store: IDBObjectStore) => void) {
+  const task = writes.then(async () => {
     const db = await openMediaDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(dataUrl, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Lỗi lưu ảnh cục bộ.'));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('Không lưu được dữ liệu trên máy.'));
+        try { change(tx.objectStore(IDB_STORE)); }
+        catch (error) { tx.abort(); reject(error); }
+      });
+    } finally { db.close(); }
+  });
+  writes = task.catch(() => {});
+  return task;
+}
+
+export function saveDraft(draft: SubmitPosmPayload) {
+  return mutate(store => {
+    const key = draftPrefix + draft.id;
+    if (draft.photos.length) store.put({ ...draft, savedAt: Date.now() }, key);
+    else store.delete(key);
+  });
+}
+
+export function deleteDraft(id: string) {
+  return mutate(store => { store.delete(draftPrefix + id); });
+}
+
+export async function latestDraft(): Promise<SubmitPosmPayload | undefined> {
+  await writes;
+  const db = await openMediaDb();
+  try {
+    const rows = await new Promise<Array<SubmitPosmPayload & { savedAt: number }>>((resolve, reject) => {
+      const req = db.transaction(IDB_STORE).objectStore(IDB_STORE)
+        .getAll(IDBKeyRange.bound(draftPrefix, draftPrefix + '\uffff'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
-    db.close();
-  } catch (err) {
-    console.warn('Không thể lưu ảnh vào IndexedDB:', err);
-  }
+    return rows.sort((a,b) => b.savedAt - a.savedAt)[0];
+  } finally { db.close(); }
+}
+
+// Both environments share the old media store. Never touch draft keys or another app's data.
+export function pruneMedia() {
+  return mutate(store => {
+    const retained = new Set<string>();
+    for (const name of ['hmb_posm_live_submissions_v1', 'hmb_posm_local_submissions_v1']) {
+      const history: PosmSubmission[] = JSON.parse(localStorage.getItem(name) || '[]');
+      if (!Array.isArray(history)) return;
+      for (const item of history.slice(0, 100)) {
+        for (const photo of item.photos) if (photo.localKey) retained.add(photo.localKey);
+      }
+    }
+    const keys = store.openKeyCursor();
+    keys.onsuccess = () => {
+      const cursor = keys.result;
+      if (!cursor) return;
+      const key = cursor.key;
+      if (typeof key === 'string' && /^HMB-\d{8}-\d{6}-[A-Z0-9]{4}_photo_\d+$/.test(key) && !retained.has(key)) {
+        store.delete(key);
+      }
+      cursor.continue();
+    };
+  });
+}
+
+export async function finishDraft(submission: PosmSubmission, payload: SubmitPosmPayload) {
+  saveLocalSubmission(submission);
+  await mutate(store => {
+    for (const [index, photo] of payload.photos.entries()) {
+      store.put(photo.dataUrl, submission.photos[index].localKey!);
+    }
+    store.delete(draftPrefix + submission.id);
+  });
+  await pruneMedia().catch(() => {});
 }
 
 export async function loadPhotoDataUrl(key: string): Promise<string | null> {
@@ -71,11 +138,7 @@ export function getLocalSubmissions(): PosmSubmission[] {
 export function saveLocalSubmission(submission: PosmSubmission): PosmSubmission[] {
   const existing = getLocalSubmissions().filter((item) => item.id !== submission.id);
   const next = [submission, ...existing].slice(0, 100);
-  try {
-    window.localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(next));
-  } catch (err) {
-    console.warn('Không thể ghi lịch sử cục bộ:', err);
-  }
+  window.localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(next));
   return next;
 }
 
