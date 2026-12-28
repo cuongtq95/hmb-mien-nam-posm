@@ -3,7 +3,7 @@ import { PhotoStrip } from './PhotoStrip';
 import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
 import { Dealer,PosmSubmission } from '../types/posm';
-import { fetchHistoryPage, isDemoMode } from '../services/posmApi';
+import { fetchHistoryPage, isDemoMode, refreshStatuses } from '../services/posmApi';
 import { normalizeText } from '../utils/format';
 import { ReportHeading } from './ReportHeading';
 
@@ -58,6 +58,45 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
     }
   }
   const [refresh, setRefresh] = useState(0);
+  const [localRows, setLocalRows] = useState(submissions);
+  const [localError, setLocalError] = useState(false);
+  useEffect(() => {
+    setLocalRows(submissions);
+    setLocalError(false);
+  }, [submissions]);
+  useEffect(() => {
+    if (!isOpen || shared || isDemoMode() || !submissions.length) return;
+    let controller: AbortController | undefined;
+    let active = true;
+    let busy = false;
+    const sync = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      controller = new AbortController();
+      const timer = window.setTimeout(() => controller?.abort(), 25000);
+      try {
+        const rows = await refreshStatuses(submissions, controller.signal);
+        if (!controller.signal.aborted) {
+          setLocalRows(rows);
+          setLocalError(false);
+        }
+      } catch {
+        if (active) setLocalError(true);
+      } finally {
+        window.clearTimeout(timer);
+        busy = false;
+      }
+    };
+    void sync();
+    const poll = window.setInterval(sync, 45000);
+    window.addEventListener('online', sync);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.clearInterval(poll);
+      window.removeEventListener('online', sync);
+    };
+  }, [isOpen, shared, submissions, refresh]);
 
   useEffect(() => {
     if (!isOpen || !shared) return;
@@ -138,7 +177,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   const results = shared ? indexed.filter(({item: row, search}) =>
     (!area || codes.has(row.dealerCode)) && (!month || row.publicMonths?.includes(month)) && (!program || row.program === program)
     && (!needle || search.includes(needle))
-  ).map(entry => entry.item) : submissions;
+  ).map(entry => entry.item) : localRows;
   const field = 'w-full min-w-0 min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-3 text-base';
 
   return (
@@ -177,7 +216,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
             <div className="flex items-center gap-2 text-sm font-semibold">
               <button type="button" aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>
               <button type="button" aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({submissions.length})</button>
-              {shared && <button type="button" disabled={loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
+              {(shared || !isDemoMode()) && <button type="button" disabled={shared && loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
             </div>
           )}
           {shared && !loading && !error && (
@@ -198,6 +237,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
               {next != null && <p className="text-xs text-stone-600">Đang lọc trong {items.length}/{total} phiếu đã tải.</p>}
             </div>
           )}
+          {!shared && localError && <p role="status" className="text-xs text-amber-800">Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu đã lưu.</p>}
           {shared && loading ? <p role="status">Đang tải lịch sử…</p> :
            shared && error ? <p role="alert">{error}</p> :
            results.length === 0 ? (

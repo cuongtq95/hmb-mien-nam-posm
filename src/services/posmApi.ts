@@ -33,15 +33,15 @@ export async function resolvePhotoAddress(location: GpsCoords, capturedAt: strin
   return result.address.trim();
 }
 
-async function refreshStatuses(local: PosmSubmission[]): Promise<PosmSubmission[]> {
+export async function refreshStatuses(local: PosmSubmission[], signal?: AbortSignal): Promise<PosmSubmission[]> {
   if (!local.length) return [];
   // Older submissions used the first private Drive file ID as a reference.
   const receipts = local.map(item => ({ id: item.id, receipt: item.receipt || item.photos[0]?.id }));
-  const { statuses } = await request({ action: 'statuses', receipts });
+  const { statuses } = await request({ action: 'statuses', receipts }, signal);
   if (!Array.isArray(statuses)) throw new Error('Không cập nhật được trạng thái.');
   return local.map(item => {
     const update = statuses.find(row => row.id === item.id);
-    return update ? { ...item, status: update.status, reviewNote: update.reviewNote } : item;
+    return update ? { ...item, submittedAt: update.submittedAt || item.submittedAt, status: update.status, reviewNote: update.reviewNote } : item;
   });
 }
 
@@ -233,7 +233,7 @@ function mergeHistory(shared: PosmSubmission[], local: PosmSubmission[]) {
     const item = own.get(row.id);
     if (!item) return row;
     own.delete(row.id);
-    return { ...item, thumbs: row.thumbs ?? item.thumbs, status: row.status,
+    return { ...item, submittedAt: row.submittedAt || item.submittedAt, thumbs: row.thumbs ?? item.thumbs, status: row.status,
       reviewNote: row.reviewNote ?? item.reviewNote, period: row.period || item.period,
       publicMonths: row.publicMonths ?? item.publicMonths };
   });
@@ -340,7 +340,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     tdvPhone: sanitizePhone(payload.tdvPhone),
     note: payload.note.trim(),
     status: 'Chờ duyệt',
-    submittedAt,
+    submittedAt: json.submittedAt || submittedAt,
     photoCount: payload.photos.length,
     photos: photoRefs,
     receipt: json.receipt,

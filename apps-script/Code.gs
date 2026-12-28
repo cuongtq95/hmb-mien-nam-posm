@@ -123,7 +123,7 @@ function doPost(e) {
       if (typeof receipt !== 'string' || receipt.length < 24) continue;
       const first = JSON.parse(row[columns.LinkAnhJSON] || '[]')[0];
       if (first && (first.receipt || first.id) === receipt) {
-        statuses.push({id:row[columns.MaPhieu],status:row[columns.TrangThai],reviewNote:row[columns.PhanHoiDuyet]});
+        statuses.push({id:row[columns.MaPhieu],submittedAt:row[columns.ThoiGianGui],status:row[columns.TrangThai],reviewNote:row[columns.PhanHoiDuyet]});
       }
     }
     return reply({ok:true,statuses});
@@ -235,7 +235,7 @@ function previousReport(sheet,b,c) {
   if (!hit) return null;
   const photos = JSON.parse(sheet.getRange(hit.getRow(),c.LinkAnhJSON+1).getValue() || '[]');
   if (b.retryKey && photos[0] && photos[0].fingerprint === draftFingerprint(b)) {
-    return reply({ok:true,id:b.id,receipt:photos[0].receipt,photoCount:photos.length,replayed:true});
+    return reply({ok:true,id:b.id,receipt:photos[0].receipt,submittedAt:sheet.getRange(hit.getRow(),c.ThoiGianGui+1).getValue(),photoCount:photos.length,replayed:true});
   }
   return reply({ok:false,error:'Mã phiếu đã tồn tại với nội dung khác. Hãy kiểm tra lịch sử.'});
 }
@@ -316,21 +316,21 @@ function submitReport(sheet,b,d) {
     // A concurrent execution can still see an empty JSON cell in its Sheets read cache.
     // Match only this exact private draft, and keep all cache I/O outside ScriptLock.
     if (fingerprint) {
-      const key = 'committed:' + fingerprint;
+      const key = 'committed:v2:' + fingerprint;
       try {
         if (hit) {
           for (let i=0; i<4; i++) {
             const saved = cache.get(key);
-            if (saved) return reply({ok:true,id:b.id,receipt:saved,photoCount:photos.length,replayed:true});
+            if (saved) return reply({ok:true,id:b.id,...JSON.parse(saved),photoCount:photos.length,replayed:true});
             Utilities.sleep(150);
           }
         } else {
-          cache.put(key,receipt,120);
+          cache.put(key,JSON.stringify({receipt,submittedAt:values.ThoiGianGui}),120);
         }
       } catch (_) { /* Sheets remains authoritative on a cache miss. */ }
     }
     if (hit) return previousReport(sheet,b,columns) || reply({ok:false,error:'Hãy gửi lại cùng mã phiếu.'});
-    return reply({ok:true,id:b.id,receipt,photoCount:photos.length,lockMs});
+    return reply({ok:true,id:b.id,receipt,submittedAt:values.ThoiGianGui,photoCount:photos.length,lockMs});
   } finally {
     // Delete only files created by this losing attempt, after releasing the lock.
     for (const file of files) {
