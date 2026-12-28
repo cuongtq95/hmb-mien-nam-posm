@@ -1,4 +1,3 @@
-import { getPrivatePhoto } from '../services/posmApi';
 import React, { useEffect, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
@@ -41,14 +40,6 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
           const dataUrl = await loadPhotoDataUrl(photo.localKey);
           if (dataUrl) {
             return { id: photo.id, src: dataUrl, note: photo.note };
-          }
-        }
-        if (!submission.isLocalOnly) {
-          try {
-            const src = await getPrivatePhoto(submission.id, photo.id);
-            return { id: photo.id, src, note: photo.note };
-          } catch {
-            return null;
           }
         }
         return null;

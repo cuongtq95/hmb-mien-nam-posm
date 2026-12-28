@@ -59,6 +59,7 @@ export interface PosmSubmission {
   submittedAt: string; // ISO string
   photoCount: number;
   photos: SubmissionPhotoRef[];
+  receipt?: string;
   isLocalOnly?: boolean;
 }
 

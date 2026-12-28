@@ -17,7 +17,6 @@ import {
 import { DEFAULT_PERIOD } from './data/sampleData';
 import {
   fetchDealers,
-  unlock,
   isDemoMode,
   lookupSubmissionsByDealer,
   lookupSubmissionsByPhone,
@@ -31,8 +30,6 @@ import {
 
 export function App() {
   const demoMode = isDemoMode();
-  const [locked, setLocked] = useState(!demoMode);
-  const [connecting, setConnecting] = useState(false);
 
   const [activeTab, setActiveTab] = useState<MainTab>('nghiem-thu');
   const [captureStage, setCaptureStage] = useState<CaptureStage>('form');
@@ -76,8 +73,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (demoMode) loadDealers();
-  }, [demoMode, loadDealers]);
+    loadDealers();
+  }, [loadDealers]);
 
   // Persist TDV name/phone convenience defaults
   useEffect(() => {
@@ -166,43 +163,6 @@ export function App() {
     setLookupInitialPhone('');
     setActiveTab('tra-cuu');
   };
-
-  if (locked) {
-    return (
-      <main className="min-h-dvh grid place-items-center bg-[#FAF7F7] p-5">
-        <form className="w-full max-w-sm rounded-2xl bg-white border border-[#EAE0E0] p-6 shadow-sm space-y-4"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (connecting) return;
-            const code = String(new FormData(event.currentTarget).get('code') || '');
-            setConnecting(true);
-            setDealerError(null);
-            try {
-              setDealers(await unlock(code));
-              setIsLoadingDealers(false);
-              setLocked(false);
-            } catch (err) {
-              setDealerError(err instanceof TypeError ? 'Không thể kết nối. Kiểm tra mạng rồi thử lại.'
-                : err instanceof Error ? err.message : 'Vui lòng thử lại.');
-            } finally {
-              setConnecting(false);
-            }
-          }}>
-          <p className="font-bold text-sm text-[#C8161D]">HMB MIỀN NAM</p>
-          <h1 className="font-extrabold text-2xl">Nghiệm thu POSM</h1>
-          <label className="block text-sm font-semibold">Mã truy cập nội bộ
-            <input name="code" type="password" required autoComplete="off"
-              className="block w-full rounded-xl border border-[#DFD5D5] p-3 mt-2 text-base" />
-          </label>
-          {dealerError && <p role="alert" className="text-sm text-red-700">{dealerError}</p>}
-          <button disabled={connecting} className="w-full rounded-xl bg-[#C8161D] text-white py-3 font-bold disabled:opacity-60">
-            {connecting ? 'Đang kết nối…' : 'Tiếp tục'}
-          </button>
-          <p className="text-xs text-[#6B5E5E]">Liên hệ quản lý để nhận mã. Tải lại trang để khóa phiên làm việc.</p>
-        </form>
-      </main>
-    );
-  }
 
   // Full-screen Camera Mode replaces chrome cleanly (identical to Ferrolip POSM)
   if (activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer) {

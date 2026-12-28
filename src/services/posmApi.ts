@@ -9,14 +9,12 @@ import { generateSubmissionId, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
-let accessCode = '';
-
 async function request(payload: Record<string, unknown>) {
   const response = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     credentials: 'omit',
-    body: JSON.stringify({ ...payload, accessCode }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error(`Không kết nối được POSM (HTTP ${response.status}).`);
   const result = await response.json();
@@ -24,19 +22,16 @@ async function request(payload: Record<string, unknown>) {
   return result;
 }
 
-export async function unlock(code: string): Promise<Dealer[]> {
-  accessCode = code.trim();
-  try {
-    return await fetchDealers();
-  } catch (err) {
-    accessCode = '';
-    throw err;
-  }
-}
-
-export async function getPrivatePhoto(id: string, photoId: string): Promise<string> {
-  const result = await request({ action: 'photo', id, photoId });
-  return result.dataUrl;
+async function refreshStatuses(local: PosmSubmission[]): Promise<PosmSubmission[]> {
+  if (!local.length) return [];
+  // Older submissions used the first private Drive file ID as a reference.
+  const receipts = local.map(item => ({ id: item.id, receipt: item.receipt || item.photos[0]?.id }));
+  const { statuses } = await request({ action: 'statuses', receipts });
+  if (!Array.isArray(statuses)) throw new Error('Không cập nhật được trạng thái.');
+  return local.map(item => {
+    const update = statuses.find(row => row.id === item.id);
+    return update ? { ...item, status: update.status, reviewNote: update.reviewNote } : item;
+  });
 }
 
 export function isDemoMode(): boolean {
@@ -89,11 +84,7 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  const json = await request({ action: 'lookupByDealer', dealerCode: normalizedCode });
-  if (json.ok === false || !Array.isArray(json.submissions)) {
-    throw new Error(json.error || 'Dữ liệu tra cứu đại lý không hợp lệ.');
-  }
-  return json.submissions;
+  return refreshStatuses(localMatches);
 }
 
 export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmission[]> {
@@ -110,11 +101,7 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  const json = await request({ action: 'lookupByPhone', phone: cleanPhone });
-  if (json.ok === false || !Array.isArray(json.submissions)) {
-    throw new Error(json.error || 'Dữ liệu tra cứu theo SĐT không hợp lệ.');
-  }
-  return json.submissions;
+  return refreshStatuses(localMatches);
 }
 
 export async function submitPosmReport(payload: SubmitPosmPayload): Promise<PosmSubmission> {
@@ -184,7 +171,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     })),
   });
 
-  if (json.id !== id || !Array.isArray(json.photoIds) || json.photoIds.length !== photoRefs.length) {
+  if (json.id !== id || typeof json.receipt !== 'string' || json.receipt.length < 24 || json.photoCount !== photoRefs.length) {
     throw new Error('Chưa xác nhận đủ ảnh. Hãy tra cứu phiếu trước khi gửi lại.');
   }
 
@@ -202,10 +189,8 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     status: 'Chờ duyệt',
     submittedAt,
     photoCount: payload.photos.length,
-    photos: photoRefs.map((ref, idx) => ({
-      ...ref,
-      id: json.photoIds[idx],
-    })),
+    photos: photoRefs,
+    receipt: json.receipt,
     isLocalOnly: false,
   };
 

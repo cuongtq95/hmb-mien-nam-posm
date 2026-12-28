@@ -31,17 +31,18 @@ Mở trình duyệt tại `http://localhost:3010`.
 
 ## Kết nối Google Sheets & Google Drive
 
-Bản trực tuyến dùng mã nội bộ tại `CauHinh!B2`. Mỗi yêu cầu POST kiểm tra lại mã. Người có mã được tra cứu các phiếu và ảnh của toàn nhóm. Giữ bảng và thư mục riêng tư. Mã chỉ nằm trong bộ nhớ trang, tải lại để khóa. Lịch sử và ảnh đã gửi vẫn lưu trong trình duyệt trên máy, chỉ dùng thiết bị tin cậy.
+Trang công khai cho phép xem danh sách đại lý và gửi phiếu không cần đăng nhập. Chỉ nhập dữ liệu có thể công khai vào 5 cột đầu của DaiLy. Địa chỉ chi tiết ở cột F không trả về trình duyệt. Ảnh nằm trong thư mục Drive riêng tư.
+
+Tra cứu lọc lịch sử trên trình duyệt hiện tại và dùng mã xác nhận riêng của từng phiếu để tải trạng thái và phản hồi. Không xóa dữ liệu trình duyệt nếu còn cần xem lại. Người cùng dùng một hồ sơ trình duyệt có thể xem lịch sử trên máy. Mỗi phút, API giới hạn khoảng 30 lượt gửi trên toàn hệ thống bằng bộ nhớ đệm của Apps Script.
 
 ### Cài đặt cho môi trường mới
 
-1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
+1. Tạo bảng riêng có hai tab. Dòng đầu của mỗi tab theo thứ tự sau.
    - DaiLy — MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
    - NghiemThu — MaPhieu, Dot, MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, DiaChi, HoTenTDV, SoDienThoai, GhiChu, TrangThai, PhanHoiDuyet, ThoiGianGui, SoAnh, LinkAnhJSON
-   - CauHinh — ThamSo, GiaTri, HuongDan. Đặt MaTruyCap ở A2.
-2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM một lần để tạo mã khi B2 trống. Đổi mã bằng chuỗi ngẫu nhiên ít nhất 16 ký tự ở B2.
+2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại.
 3. Triển khai ứng dụng web chạy dưới tài khoản chủ, cho phép bất kỳ ai gọi API. Không chia sẻ trực tiếp bảng hoặc thư mục cho người dùng web.
-4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Không đưa mã nội bộ vào biến VITE_ hoặc Git. Chạy npm run build và phát hành dist.
+4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Chạy npm run build và phát hành dist.
 5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Cập nhật trạng thái và phản hồi ở cột K và L của NghiemThu.
 
 ## Triển khai lên tên miền riêng

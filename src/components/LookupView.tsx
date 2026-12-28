@@ -270,6 +270,12 @@ export const LookupView: React.FC<LookupViewProps> = ({
         Tra cứu nghiệm thu
       </h1>
 
+      {!demoMode && (
+        <p className="text-sm text-[#6B5E5E]">
+          Chỉ tra cứu được phiếu đã gửi từ trình duyệt này. Trạng thái duyệt được cập nhật từ Google Sheets.
+        </p>
+      )}
+
       {/* Segmented Mode Switcher */}
       <div
         role="group"
