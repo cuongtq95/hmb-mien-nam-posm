@@ -10,10 +10,46 @@ import {
   Search,
   Plus,
   Loader2,
+  Expand,
+  X,
 } from 'lucide-react';
 import { CapturedPhoto, Dealer, PosmSubmission } from '../types/posm';
 import { formatDateTimeVN } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
+
+function PhotoPreview({ photo, number }: { photo: CapturedPhoto; number: number }) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const [zoom, setZoom] = React.useState(false);
+
+  return (
+    <>
+      <button type="button" aria-label={`Xem lớn ảnh ${number}`}
+        className="absolute inset-0 w-full h-full" onClick={() => dialog.current?.showModal()}>
+        <img src={photo.dataUrl} alt={`Ảnh nghiệm thu ${number}`} className="w-full h-full object-contain" />
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/70 text-white text-xs font-bold">
+          <Expand className="size-3.5" aria-hidden="true" /> Ảnh {number}
+        </span>
+      </button>
+      <dialog ref={dialog} aria-label={`Xem ảnh ${number}`} onClose={() => setZoom(false)}
+        className="m-auto w-screen h-dvh max-w-none max-h-none bg-black text-white overflow-hidden backdrop:bg-black">
+        <div className="flex flex-col h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-center justify-between px-4 py-1 text-sm font-semibold">
+            Ảnh {number}
+            <button type="button" onClick={() => dialog.current?.close()} className="flex items-center gap-2 min-h-11 px-2">
+              <X className="size-5" aria-hidden="true" /> Đóng
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto overscroll-contain">
+            <button type="button" className={zoom ? 'block w-[200%] h-[200%]' : 'block w-full h-full'}
+              aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} onClick={() => setZoom(!zoom)}>
+              <img src={photo.dataUrl} alt="" className="w-full h-full object-contain" />
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 interface PhotoReviewScreenProps {
   dealer: Dealer;
@@ -80,7 +116,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
         <div className="flex items-start gap-2.5">
           <Store className="w-4 h-4 text-[#C8161D] mt-0.5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="font-bold text-[#1F1A1A] truncate">
+            <p className="font-bold text-[#1F1A1A] break-words">
               {dealer.name} <span className="text-[#C8161D] font-semibold">({dealer.code})</span>
             </p>
             <p className="text-xs text-[#6B5E5E]">
@@ -96,7 +132,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
             <p className="font-semibold text-[#1F1A1A]">
               {tdvName} · <span className="tabular-nums">{tdvPhone}</span>
             </p>
-            {note && <p className="text-xs text-[#6B5E5E] truncate">Ghi chú: {note}</p>}
+            {note && <p className="text-xs text-[#6B5E5E] break-words">Ghi chú: {note}</p>}
           </div>
         </div>
       </div>
@@ -108,21 +144,14 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
             key={photo.id}
             className="bg-white rounded-2xl border border-[#EAE0E0] overflow-hidden flex flex-col shadow-[0_1px_3px_rgba(24,16,16,0.04)]"
           >
-            <div className="relative aspect-[4/3] bg-[#121010]">
-              <img
-                src={photo.dataUrl}
-                alt={`Ảnh nghiệm thu ${index + 1}`}
-                className="w-full h-full object-contain"
-              />
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-xs font-bold">
-                Ảnh {index + 1}
-              </span>
+            <div className="relative aspect-[4/3] bg-[#121010] overflow-hidden">
+              <PhotoPreview photo={photo} number={index + 1} />
               <button
                 type="button"
                 onClick={() => onRemovePhoto(photo.id)}
                 disabled={isSubmitting}
                 aria-label={`Xóa ảnh ${index + 1}`}
-                className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/65 hover:bg-[#C8161D] text-white transition-colors"
+                className="absolute top-2 right-2 p-3 sm:p-2 rounded-lg bg-black/65 hover:bg-[#C8161D] text-white transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -144,7 +173,8 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
                 value={photo.note}
                 onChange={(e) => onUpdatePhotoNote(photo.id, e.target.value)}
                 disabled={isSubmitting}
-                placeholder="Ghi chú ảnh (VD: Kệ trưng bày, Bảng hiệu)"
+                aria-label={`Ghi chú ảnh ${index + 1}`}
+                placeholder="Ghi chú ảnh"
                 className="w-full px-2.5 py-2 rounded-lg border border-[#E5DADA] text-xs text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D]"
               />
             </div>
@@ -156,7 +186,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
             type="button"
             onClick={onCaptureMore}
             disabled={isSubmitting}
-            className="min-h-[210px] rounded-2xl border-2 border-dashed border-[#DFC7C8] bg-[#FFF9F9] hover:bg-[#FFF2F2] text-[#B8141B] flex flex-col items-center justify-center gap-2 p-4 transition-colors"
+            className="hidden sm:flex min-h-[210px] rounded-2xl border-2 border-dashed border-[#DFC7C8] bg-[#FFF9F9] hover:bg-[#FFF2F2] text-[#B8141B] flex-col items-center justify-center gap-2 p-4 transition-colors"
           >
             <span className="w-11 h-11 rounded-full bg-white border border-[#F4C7C9] flex items-center justify-center">
               <Plus className="w-5 h-5" aria-hidden="true" />

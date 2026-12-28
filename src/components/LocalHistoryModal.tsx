@@ -40,7 +40,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white w-full max-w-lg max-h-[82vh] rounded-2xl border border-[#EAE0E0] shadow-xl flex flex-col overflow-hidden">
+      <div className="bg-white w-full max-w-lg max-h-[86dvh] rounded-2xl border border-[#EAE0E0] shadow-xl flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[#EFE6E6] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 overflow-y-auto space-y-4">
+        <div className="p-3 sm:p-5 overflow-y-auto space-y-4">
           <p className="text-xs sm:text-sm text-[#6B5E5E]">
             Xem kết quả duyệt mới nhất ở tab Tra cứu.
           </p>
@@ -79,9 +79,9 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                     key={item.id}
                     className="rounded-xl border border-[#EAE0E0] bg-[#FCF9F9] p-3.5 space-y-2"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#1F1A1A] truncate">
+                        <p className="font-bold text-sm text-[#1F1A1A] break-words">
                           {item.dealerName}{' '}
                           <span className="text-[#C8161D] font-semibold">({item.dealerCode})</span>
                         </p>

@@ -403,10 +403,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     >
       {/* ZONE 1: Dedicated Portrait Top Bar (hidden in Landscape to maximize vertical camera height) */}
       {!isLandscape && (
-        <div key="portrait-top-bar" className="shrink-0 bg-[#141111] border-b border-white/10 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2 z-20">
+        <div key="portrait-top-bar" className="camera-top shrink-0 bg-[#141111] border-b border-white/10 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2 z-20">
           <button
             type="button"
             onClick={handleExitCamera}
+            aria-label="Quay lại"
             className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -700,7 +701,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         </div>
       ) : (
         /* ================= LANDSCAPE RIGHT CONTROL PANEL (Consistent Width for Shooting & Confirming) ================= */
-        <div key="landscape-right-panel" className="shrink-0 w-[172px] bg-[#141111] border-l border-white/10 p-3 pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-col justify-between gap-2 z-20">
+        <div key="landscape-right-panel" className="shrink-0 w-[calc(160px+max(0.75rem,env(safe-area-inset-right)))] overflow-y-auto bg-[#141111] border-l border-white/10 p-3 pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-col justify-between gap-2 z-20">
           {/* Top info & navigation inside Right Panel */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-1.5">

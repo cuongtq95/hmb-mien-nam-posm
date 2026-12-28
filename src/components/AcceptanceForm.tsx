@@ -54,20 +54,20 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const canContinue = Boolean(programs.includes(program) && selectedDealer && isNameValid && isPhoneValid);
 
   return (
-    <section aria-labelledby="acceptance-heading" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section aria-labelledby="acceptance-heading" className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h1
           id="acceptance-heading"
           className="text-2xl sm:text-[28px] font-extrabold text-[#1F1A1A] tracking-tight"
         >
           Thông tin nghiệm thu
         </h1>
-        <span className="text-xs font-semibold text-[#7A6B6B] bg-white border border-[#EAE0E0] px-2.5 py-1 rounded-lg">
-          Đợt hiện tại: <span className="text-[#1F1A1A]">{period}</span>
+        <span className="text-xs font-medium sm:font-semibold sm:bg-white sm:border sm:border-[#EAE0E0] sm:px-2.5 sm:py-1 rounded-lg">
+          <span className="hidden sm:inline">Đợt hiện tại: </span><span className="text-[#1F1A1A]">{period}</span>
         </span>
       </div>
 
-      <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
+      <div className="rounded-2xl border border-[#EAE0E0] bg-white p-3.5 sm:p-5">
         <label htmlFor="program-select" className="block mb-2 text-base font-bold">
           Chương trình cần chụp <span className="text-[#C8161D]">*</span>
         </label>
@@ -77,7 +77,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           value={hasPhotos || programs.includes(program) ? program : ''}
           disabled={hasPhotos || isLoadingDealers || !programs.length}
           onChange={event => onChangeProgram(event.target.value)}
-          className="w-full min-h-12 rounded-xl border border-[#DFD5D5] px-3 bg-white text-base focus:ring-2 focus:ring-[#C8161D]/20 focus:border-[#C8161D] disabled:bg-[#FAF7F7] disabled:opacity-100"
+          className="w-full min-h-12 rounded-xl border border-[#DFD5D5] pl-2 pr-1 bg-white text-base focus:ring-2 focus:ring-[#C8161D]/20 focus:border-[#C8161D] disabled:bg-[#FAF7F7] disabled:opacity-100"
         >
           <option value="" disabled>{isLoadingDealers ? 'Đang tải…' : 'Chọn chương trình'}</option>
           {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
@@ -92,9 +92,9 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
       </div>
 
       {/* 2-column form cards on desktop, vertical stack on mobile */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-start">
         {/* Card 1: Dealer Selection */}
-        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-4 sm:p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3.5 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
@@ -107,7 +107,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               type="button"
               onClick={onReloadDealers}
               disabled={isLoadingDealers}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161D] hover:text-[#A81117] disabled:opacity-50 px-2 py-1 rounded-lg hover:bg-[#FFF5F5] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161D] hover:text-[#A81117] disabled:opacity-50 px-2 py-1 min-h-10 rounded-lg hover:bg-[#FFF5F5] transition-colors"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${isLoadingDealers ? 'animate-spin' : ''}`}
@@ -175,7 +175,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         </div>
 
         {/* Card 2: TDV Information */}
-        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-4 sm:p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3.5 sm:p-5 space-y-4">
           <div className="flex items-center gap-2">
             <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
               <User className="w-4 h-4" aria-hidden="true" />

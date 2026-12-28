@@ -195,7 +195,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
+    <div className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
       <Header
         demoMode={demoMode}
         localHistoryCount={localHistory.length}
@@ -203,7 +203,7 @@ export function App() {
       />
 
       {/* Primary Tab Navigation */}
-      <nav className="max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3">
+      <nav className="max-w-4xl w-full mx-auto bg-white sm:bg-transparent sm:px-6 sm:pt-3">
         <div
           role="tablist"
           aria-label="Nghiệm thu POSM"
@@ -214,7 +214,7 @@ export function App() {
             role="tab"
             aria-selected={activeTab === 'nghiem-thu'}
             onClick={() => setActiveTab('nghiem-thu')}
-            className={`relative px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
+            className={`relative flex-1 sm:flex-none px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
               activeTab === 'nghiem-thu'
                 ? 'text-[#C8161D]'
                 : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
@@ -234,7 +234,7 @@ export function App() {
             role="tab"
             aria-selected={activeTab === 'tra-cuu'}
             onClick={() => setActiveTab('tra-cuu')}
-            className={`relative px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
+            className={`relative flex-1 sm:flex-none px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
               activeTab === 'tra-cuu'
                 ? 'text-[#C8161D]'
                 : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
@@ -252,7 +252,7 @@ export function App() {
       </nav>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {activeTab === 'nghiem-thu' && captureStage === 'form' && (
           <AcceptanceForm
             dealers={dealers}

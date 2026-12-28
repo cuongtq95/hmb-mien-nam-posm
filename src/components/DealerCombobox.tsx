@@ -141,7 +141,7 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
           id={`${id}-listbox`}
           role="listbox"
           aria-label="Kết quả tìm đại lý"
-          className="absolute z-40 mt-1.5 w-full max-h-72 overflow-y-auto rounded-xl bg-white border border-[#E6DCDC] shadow-lg py-1.5 divide-y divide-[#F5EFEF]"
+          className="absolute z-20 mt-1.5 w-full max-h-[min(18rem,42dvh)] overflow-y-auto rounded-xl bg-white border border-[#E6DCDC] shadow-lg py-1.5 divide-y divide-[#F5EFEF]"
         >
           {filteredDealers.length === 0 ? (
             <li className="px-4 py-4 text-sm text-[#7A6A6A] text-center">
@@ -156,16 +156,14 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
                   role="option"
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIndex(index)}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    handleChoose(dealer);
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleChoose(dealer)}
                   className={`px-3.5 py-2.5 cursor-pointer transition-colors ${
                     isHighlighted ? 'bg-[#FFF5F5]' : 'hover:bg-[#FAF7F7]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-[#1F1A1A]">{dealer.name}</span>
+                    <span className="min-w-0 break-words font-semibold text-sm text-[#1F1A1A]">{dealer.name}</span>
                     <span className="shrink-0 text-xs font-bold text-[#B8141B] bg-[#FFF0F0] border border-[#F7D1D3] px-2 py-0.5 rounded-md tabular-nums">
                       {dealer.code}
                     </span>

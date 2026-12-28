@@ -285,7 +285,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
         <button
           type="button"
           onClick={() => setMode('dealer')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
             mode === 'dealer'
               ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
               : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
@@ -296,7 +296,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
         <button
           type="button"
           onClick={() => setMode('phone')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
             mode === 'phone'
               ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
               : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
