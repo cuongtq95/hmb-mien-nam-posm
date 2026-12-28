@@ -25,8 +25,8 @@ import {
 
 function ReportHeading({item}:{item:PosmSubmission}) {
   return <div className="space-y-1">
-    <div className="flex items-center gap-1.5">
-      <span title={item.id} className="min-w-0 truncate text-[11px] min-[375px]:text-xs sm:text-sm tracking-tight font-semibold tabular-nums">{item.id}</span>
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <span title={item.id} className="min-w-0 max-w-full [overflow-wrap:anywhere] text-[11px] min-[375px]:text-xs sm:text-sm tracking-tight font-semibold tabular-nums">{item.id}</span>
       <StatusBadge status={item.status} className="shrink-0 max-sm:text-[10px] max-sm:px-1.5"/>
     </div>
     <p className="text-xs font-medium text-stone-600 tabular-nums">
@@ -550,7 +550,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                           return (
                             <li
                               key={item.id}
-                              className="px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+                              className="px-2 min-[360px]:px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
                             >
                               <div className="space-y-1 min-w-0">
                                 <ReportHeading item={item}/>
@@ -891,7 +891,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                           return (
                                             <li
                                               key={sub.id}
-                                              className="px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2"
+                                              className="px-2 min-[360px]:px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2"
                                             >
                                               <div className="space-y-0.5 min-w-0">
                                                 <ReportHeading item={sub}/>

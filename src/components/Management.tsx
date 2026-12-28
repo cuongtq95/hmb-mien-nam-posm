@@ -7,6 +7,8 @@ import { request } from '../services/posmApi'
 import { PhotoStrip } from './PhotoStrip'
 import { action,Badge,counts,latest,outcome,panel,rate,regions,Report,Select,Session,Stats,useReports } from './Field'
 
+const progressLabels = ['Chụp / KH','Độ phủ','Đạt','Tồn','Trả lại / đã chụp']
+
 type Props={dealers:Dealer[];programs:string[];dashboard:boolean;session?:Session;setSession:(s?:Session)=>void}
 export function Management(props:Props) {
   const {session,setSession}=props
@@ -196,14 +198,19 @@ function Dashboard({team,map,allowed,scope,filtered,ranking,tools}:{
     <div className={panel}>
       <h2 className="font-bold">Tiến độ TDV</h2>
       <div className="overflow-x-auto">
-        <table className="w-full text-right text-sm whitespace-nowrap">
-          <thead><tr>{['TDV','Chụp / KH','Độ phủ','Đạt','Tồn','Trả lại / đã chụp'].map(x=><th key={x} className="p-2 first:text-left text-xs text-stone-600">{x}</th>)}</tr></thead>
-          <tbody>{ranking.map(r=><tr className="border-t border-stone-100 cursor-pointer hover:bg-red-50"
+        <table className="w-full text-right text-sm md:whitespace-nowrap max-md:block">
+          <thead className="max-md:sr-only"><tr>{['TDV',...progressLabels].map(x=><th key={x} className="p-2 first:text-left text-xs text-stone-600">{x}</th>)}</tr></thead>
+          <tbody className="max-md:block">{ranking.map(r=><tr className="max-md:grid max-md:grid-cols-3 max-md:gap-y-2 max-md:py-3 max-md:text-left border-t border-stone-100 cursor-pointer hover:bg-red-50"
             onClick={()=>drill({region:r.d.region,rep:r.d.repCode},repId(r.d))} key={r.d.region+'/'+r.d.repCode}>
-            <td className="p-2 text-left font-semibold"><button type="button" id={repId(r.d)}
-              className="block min-h-11 text-left text-red-800" aria-label={'Xem khách hàng của '+r.d.repName+' '+r.d.repCode}>
+            <td className="max-md:col-span-full min-w-0 md:p-2 text-left font-semibold"><button type="button" id={repId(r.d)}
+              className="block max-w-full min-h-11 text-left text-red-800" aria-label={'Xem khách hàng của '+r.d.repName+' '+r.d.repCode}>
               <span className="inline-flex items-center gap-1">{r.d.repName||'Chưa phân công'}<ChevronRight size={14} aria-hidden/></span><small className="block text-stone-500">{r.d.region} · {r.d.repCode}</small></button></td>
-            <td>{r.done}/{r.total}</td><td>{r.coverage}%</td><td>{r.pass}</td><td>{r.total-r.done}</td><td>{rate(r.fail,r.done)}%</td>
+            {[r.done+'/'+r.total,r.coverage+'%',r.pass,r.total-r.done,rate(r.fail,r.done)+'%'].map((value,i)=>(
+              <td key={progressLabels[i]} className="max-md:last:col-span-2 tabular-nums">
+                <span aria-hidden="true" className="block md:hidden text-xs text-stone-600">{progressLabels[i]}</span>
+                {value}
+              </td>
+            ))}
           </tr>)}</tbody>
         </table>
       </div>
