@@ -92,17 +92,31 @@ export function App() {
   };
 
   const handleRemovePhoto = (photoId: string) => {
-    setCapturedPhotos((prev) => {
-      const next = prev.filter((p) => p.id !== photoId);
-      if (next.length === 0) {
-        setCaptureStage('form');
-      }
-      return next;
-    });
+    const next = capturedPhotos.filter((photo) => photo.id !== photoId);
+    setCapturedPhotos(next);
+    setSubmitError(null);
+    if (!next.length) setCaptureStage('form');
+  };
+
+  // Dealer, TDV and general note are already printed on every confirmed JPEG.
+  const discardPhotos = (clearNote = false) => {
+    if (isSubmitting) return false;
+    const discarded = [
+      capturedPhotos.length && `${capturedPhotos.length} ảnh chưa gửi cùng ghi chú từng ảnh`,
+      clearNote && note.trim() && 'ghi chú chung',
+    ].filter(Boolean);
+    if (discarded.length) {
+      const message = `Bỏ ${discarded.join(' và ')} của ${selectedDealer?.name}?`;
+      if (!window.confirm(message)) return false;
+    }
+    if (clearNote) setNote('');
+    setCapturedPhotos([]);
+    setSubmitError(null);
+    return true;
   };
 
   const handleSubmitReport = async () => {
-    if (!selectedDealer || capturedPhotos.length === 0) return;
+    if (isSubmitting || !selectedDealer || capturedPhotos.length === 0) return;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -126,12 +140,10 @@ export function App() {
     }
   };
 
-  const handleRetakeFromLookup = (dealer: Dealer | null) => {
-    if (dealer) {
-      setSelectedDealer(dealer);
-    }
-    setCapturedPhotos([]);
-    setSubmitError(null);
+  const changeDealer = (dealer: Dealer | null) => {
+    const clearNote = Boolean(selectedDealer && selectedDealer.code !== dealer?.code);
+    if (!discardPhotos(clearNote)) return;
+    setSelectedDealer(dealer);
     setCaptureStage('form');
     setActiveTab('nghiem-thu');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -245,12 +257,14 @@ export function App() {
             tdvPhone={tdvPhone}
             note={note}
             period={DEFAULT_PERIOD}
-            onSelectDealer={setSelectedDealer}
+            onSelectDealer={changeDealer}
+            photoCount={capturedPhotos.length}
+            onDiscardPhotos={() => discardPhotos()}
             onReloadDealers={loadDealers}
             onChangeTdvName={setTdvName}
             onChangeTdvPhone={setTdvPhone}
             onChangeNote={setNote}
-            onOpenCamera={() => setCaptureStage('camera')}
+            onContinue={() => setCaptureStage(capturedPhotos.length ? 'review' : 'camera')}
           />
         )}
 
@@ -294,7 +308,7 @@ export function App() {
             initialPhone={lookupInitialPhone}
             onLookupByDealer={lookupSubmissionsByDealer}
             onLookupByPhone={lookupSubmissionsByPhone}
-            onRetakeForDealer={handleRetakeFromLookup}
+            onRetakeForDealer={changeDealer}
             onPreviewSubmissionPhotos={setLightboxSubmission}
           />
         )}

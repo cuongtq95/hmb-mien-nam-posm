@@ -1,5 +1,5 @@
 import React from 'react';
-import { Store, User, RefreshCw, Camera, ArrowRight, Check, Info } from 'lucide-react';
+import { Store, User, RefreshCw, Camera, Images, ArrowRight, Check, Info } from 'lucide-react';
 import { Dealer } from '../types/posm';
 import { DealerCombobox } from './DealerCombobox';
 import { isValidVietnamPhone } from '../utils/format';
@@ -18,7 +18,9 @@ interface AcceptanceFormProps {
   onChangeTdvName: (value: string) => void;
   onChangeTdvPhone: (value: string) => void;
   onChangeNote: (value: string) => void;
-  onOpenCamera: () => void;
+  photoCount: number;
+  onDiscardPhotos: () => void;
+  onContinue: () => void;
 }
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
@@ -35,11 +37,15 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   onChangeTdvName,
   onChangeTdvPhone,
   onChangeNote,
-  onOpenCamera,
+  photoCount,
+  onDiscardPhotos,
+  onContinue,
 }) => {
   const isNameValid = tdvName.trim().length >= 2;
   const isPhoneValid = isValidVietnamPhone(tdvPhone);
-  const canOpenCamera = Boolean(selectedDealer && isNameValid && isPhoneValid);
+  const hasPhotos = photoCount > 0;
+  const ActionIcon = hasPhotos ? Images : Camera;
+  const canContinue = Boolean(selectedDealer && isNameValid && isPhoneValid);
 
   return (
     <section aria-labelledby="acceptance-heading" className="space-y-4">
@@ -152,6 +158,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               </label>
               <input
                 id="tdv-name-input"
+                readOnly={hasPhotos}
                 type="text"
                 autoComplete="name"
                 value={tdvName}
@@ -170,6 +177,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               </label>
               <input
                 id="tdv-phone-input"
+                readOnly={hasPhotos}
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
@@ -198,6 +206,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               </label>
               <textarea
                 id="tdv-note-input"
+                readOnly={hasPhotos}
                 rows={2}
                 value={note}
                 onChange={(e) => onChangeNote(e.target.value)}
@@ -209,32 +218,44 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         </div>
       </div>
 
-      {/* Photo Guideline Notice Card */}
-      <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
-        <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-xs sm:text-sm text-[#4F4343] leading-relaxed">
-          Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1–3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
-        </p>
-      </div>
+      {hasPhotos ? (
+        <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 text-sm text-[#4F4343]">
+          <p>Thông tin đại lý, TDV và ghi chú chung đã được in trên ảnh. Muốn sửa, bạn cần chụp lại.</p>
+          <button
+            type="button"
+            onClick={onDiscardPhotos}
+            className="mt-1 min-h-11 font-bold text-[#C8161D] hover:underline"
+          >
+            Bỏ ảnh và sửa thông tin
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
+          <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-xs sm:text-sm text-[#4F4343] leading-relaxed">
+            Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1–3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
+          </p>
+        </div>
+      )}
 
       {/* Primary Action CTA */}
       <div className="space-y-2 pt-1">
         <button
           type="button"
-          onClick={onOpenCamera}
-          disabled={!canOpenCamera}
+          onClick={onContinue}
+          disabled={!canContinue}
           className={`w-full min-h-[52px] px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
-            canOpenCamera
+            canContinue
               ? 'bg-[#C8161D] hover:bg-[#A81117] text-white shadow-sm active:scale-[0.99]'
               : 'bg-[#E7D4D5] text-[#9A7E7F] cursor-not-allowed'
           }`}
         >
-          <Camera className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <span>Mở Camera chụp nghiệm thu</span>
+          <ActionIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>{hasPhotos ? `Xem lại ${photoCount} ảnh đã chụp` : 'Mở Camera chụp nghiệm thu'}</span>
           <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
 
-        {!canOpenCamera && (
+        {!canContinue && (
           <p className="text-center text-xs text-[#7D6E6E]">
             Vui lòng chọn đại lý, nhập họ tên và số điện thoại hợp lệ để mở Camera.
           </p>

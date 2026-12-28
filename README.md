@@ -9,6 +9,8 @@
    - Nhập họ tên TDV, số điện thoại (kiểm tra định dạng SĐT Việt Nam) và ghi chú chung.
    - Bắt buộc chụp trực tiếp bằng camera của thiết bị (`1–3 ảnh`), hỗ trợ chuyển camera trước/sau và tự động nén ảnh JPEG để tải nhanh qua 4G.
    - Kiểm tra lại ảnh đã chụp, ghi chú từng ảnh và gửi phiếu nghiệm thu.
+   - Sau khi xác nhận ảnh, chọn **Sửa thông tin** để xem lại biểu mẫu. Chọn **Xem lại … ảnh đã chụp** để trở về màn hình gửi mà không cần mở camera.
+   - Đại lý, thông tin TDV và ghi chú chung đã được in trên ảnh. Chọn **Bỏ ảnh và sửa thông tin** để chụp lại với thông tin mới. Khi đổi đại lý, ứng dụng hỏi trước khi xóa ảnh và ghi chú chưa gửi. Ảnh chưa gửi chỉ được giữ trong phiên hiện tại, hãy tránh tải lại trang.
 2. **Tra cứu nghiệm thu**
    - **Theo đại lý**: Xem toàn bộ lịch sử phiếu nghiệm thu gom theo từng đợt và trạng thái duyệt (`Chờ duyệt`, `Đã duyệt`, `Đã thanh toán`, `Đã đối chiếu bảng hiệu`, `Yêu cầu chụp lại`, `Cần bổ sung`).
    - **Theo SĐT TDV**: Lọc theo đợt, tìm trong kết quả, thống kê nhanh `Tổng đại lý` / `Tổng phiếu`, lọc theo trạng thái phiếu mới nhất và mở rộng chi tiết từng phiếu của đại lý.
