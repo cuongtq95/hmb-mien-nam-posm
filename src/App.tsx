@@ -14,7 +14,7 @@ import {
   MainTab,
   PosmSubmission,
 } from './types/posm';
-import { DEFAULT_PERIOD } from './data/sampleData';
+import { capturePeriod } from './utils/format';
 import {
   fetchCatalog,
   isDemoMode,
@@ -47,6 +47,9 @@ export function App() {
   const [tdvPhone, setTdvPhone] = useState<string>(() => getSavedTdvProfile().phone);
   const [note, setNote] = useState<string>('');
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
+  const period = capturedPhotos.length
+    ? [...new Set(capturedPhotos.map(photo => capturePeriod(new Date(photo.capturedAt))))].join(' · ')
+    : capturePeriod(new Date());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<PosmSubmission | null>(null);
@@ -125,7 +128,7 @@ export function App() {
     try {
       const submission = await submitPosmReport({
         program,
-        period: DEFAULT_PERIOD,
+        period,
         dealer: selectedDealer,
         tdvName,
         tdvPhone,
@@ -177,7 +180,6 @@ export function App() {
         tdvName={tdvName}
         tdvPhone={tdvPhone}
         program={program}
-        period={DEFAULT_PERIOD}
         generalNote={note}
         existingPhotos={capturedPhotos}
         maxPhotos={3}
@@ -263,7 +265,7 @@ export function App() {
             tdvPhone={tdvPhone}
             note={note}
             program={program}
-            period={DEFAULT_PERIOD}
+            period={period}
             programs={programs}
             onChangeProgram={setProgram}
             onSelectDealer={changeDealer}
@@ -284,7 +286,7 @@ export function App() {
             tdvPhone={tdvPhone}
             note={note}
             program={program}
-            period={DEFAULT_PERIOD}
+            period={period}
             photos={capturedPhotos}
             isSubmitting={isSubmitting}
             submitError={submitError}

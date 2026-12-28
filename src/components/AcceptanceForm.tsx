@@ -273,6 +273,9 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         </div>
       )}
 
+      <p className="text-xs leading-relaxed text-[#6B5E5E]">
+        Bật vị trí chính xác để chụp (sai số tối đa 50 m). Khi chụp, tọa độ được gửi đến Google Maps để ước tính địa chỉ in trên ảnh.
+      </p>
       {/* Primary Action CTA */}
       <div className="space-y-2 pt-1">
         <button

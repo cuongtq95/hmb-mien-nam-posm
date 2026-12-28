@@ -76,17 +76,16 @@ export function isValidVietnamPhone(value: string): boolean {
   return /^0[35789]\d{8}$/.test(digits);
 }
 
+const vnZone = { timeZone: 'Asia/Ho_Chi_Minh' };
+const vnDate = new Intl.DateTimeFormat('en-GB', { ...vnZone, day: '2-digit', month: '2-digit', year: 'numeric' });
+const vnTime = new Intl.DateTimeFormat('en-GB', { ...vnZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+export const formatDateVN = (date: Date) => vnDate.format(date);
+export const formatTimeVN = (date: Date) => vnTime.format(date);
+export const capturePeriod = (date: Date) => 'Tháng ' + formatDateVN(date).slice(3);
+
 export function formatDateTimeVN(isoString: string): string {
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const day = pad(date.getDate());
-  const month = pad(date.getMonth() + 1);
-  const year = date.getFullYear();
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  const seconds = pad(date.getSeconds());
-  return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+  return Number.isNaN(date.getTime()) ? isoString : `${formatDateVN(date)} ${formatTimeVN(date)}`;
 }
 
 export function generateSubmissionId(): string {

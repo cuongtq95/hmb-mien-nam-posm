@@ -1,4 +1,4 @@
-import { Dealer, PosmSubmission, SubmitPosmPayload } from '../types/posm';
+import { GpsCoords, Dealer, PosmSubmission, SubmitPosmPayload } from '../types/posm';
 import { SAMPLE_DEALERS, SAMPLE_SUBMISSIONS } from '../data/sampleData';
 import {
   getLocalSubmissions,
@@ -9,17 +9,25 @@ import { generateSubmissionId, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
-async function request(payload: Record<string, unknown>) {
+async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
   const response = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     credentials: 'omit',
+    signal,
     body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error(`Không kết nối được POSM (HTTP ${response.status}).`);
   const result = await response.json();
   if (result.ok !== true) throw new Error(result.error || 'Không xử lý được yêu cầu.');
   return result;
+}
+
+export async function resolvePhotoAddress(location: GpsCoords, capturedAt: string, signal: AbortSignal) {
+  if (isDemoMode()) return 'Bản thử ngoại tuyến, không có địa chỉ';
+  const result = await request({ action: 'photoAddress', location, capturedAt }, signal);
+  if (typeof result.address !== 'string' || !result.address.trim()) throw new Error('Chưa có địa chỉ.');
+  return result.address.trim();
 }
 
 async function refreshStatuses(local: PosmSubmission[]): Promise<PosmSubmission[]> {
@@ -167,9 +175,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
       fileName: `${payload.dealer.code}_${id}_${index + 1}.jpg`,
       note: photo.note.trim(),
       capturedAt: photo.capturedAt,
-      gps: photo.gps
-        ? `${photo.gps.latitude.toFixed(5)}, ${photo.gps.longitude.toFixed(5)}`
-        : '',
+      location: photo.gps,
       dataUrl: photo.dataUrl,
     })),
   });

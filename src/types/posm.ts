@@ -22,7 +22,8 @@ export interface Dealer {
 export interface GpsCoords {
   latitude: number;
   longitude: number;
-  accuracy?: number;
+  accuracy: number;
+  timestamp: number;
 }
 
 export interface CapturedPhoto {
@@ -32,7 +33,8 @@ export interface CapturedPhoto {
   note: string;
   width: number;
   height: number;
-  gps?: GpsCoords | null;
+  gps: GpsCoords;
+  address: string;
 }
 
 export interface SubmissionPhotoRef {

@@ -17,10 +17,37 @@ function doGet() {
   return reply({ok:false,error:'Chỉ hỗ trợ POST.'});
 }
 
+function validFix(g, time) {
+  return g && Number.isFinite(g.latitude) && Math.abs(g.latitude)<=90 &&
+    Number.isFinite(g.longitude) && Math.abs(g.longitude)<=180 &&
+    Number.isFinite(g.accuracy) && g.accuracy>=0 && g.accuracy<=50 &&
+    Number.isFinite(g.timestamp) && time>=g.timestamp && time-g.timestamp<=10000;
+}
+
+function photoAddress(b) {
+  const g = b.location;
+  if (!validFix(g, Date.parse(b.capturedAt))) return reply({ok:false,error:'Vị trí không hợp lệ.'});
+  const cache = CacheService.getScriptCache();
+  const key = 'geo:' + g.latitude.toFixed(5) + ',' + g.longitude.toFixed(5);
+  let address = cache.get(key);
+  if (!address) {
+    const bucket = 'maps:' + Math.floor(Date.now()/60000);
+    const count = Number(cache.get(bucket) || 0);
+    if (count>=30) return reply({ok:false,error:'Google Maps đang bận. Thử lại sau một phút.'});
+    cache.put(bucket,String(count+1),120);
+    const result = Maps.newGeocoder().setLanguage('vi').setRegion('vn').reverseGeocode(g.latitude,g.longitude);
+    address = result.results && result.results[0] && result.results[0].formatted_address;
+    if (!address) return reply({ok:false,error:'Google Maps chưa xác định được địa chỉ.'});
+    cache.put(key,address,120);
+  }
+  return reply({ok:true,address});
+}
+
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
     const db = SpreadsheetApp.openById(SHEET_ID);
+    if (b.action === 'photoAddress') return photoAddress(b);
     const sheet = db.getSheetByName('NghiemThu');
     if (b.action === 'dealers' || b.action === 'submit') {
       const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
@@ -80,6 +107,12 @@ function submitReport(sheet,b,d) {
       !b.tdvName.trim() || !Array.isArray(b.photos) || b.photos.length < 1 || b.photos.length > 3) {
     return reply({ok:false,error:'Kiểm tra đại lý, TDV và ảnh chụp.'});
   }
+  const dates = b.photos.map(p => new Date(p.capturedAt));
+  if (dates.some((date,i) => !validFix(b.photos[i].location,date.getTime()))) {
+    return reply({ok:false,error:'Ảnh cần vị trí mới với sai số tối đa 50 m. Vui lòng tải lại trang và chụp lại.'});
+  }
+  const months = dates.map(date => Utilities.formatDate(date,'Asia/Ho_Chi_Minh','yyyy-MM'));
+  const period = [...new Set(months)].map(m => 'Tháng '+m.slice(5)+'/'+m.slice(0,4)).join(' · ');
   const blobs = b.photos.map((p,i) => {
     if (!p.dataUrl.startsWith('data:image/jpeg;base64,/9j/') || p.dataUrl.length > 6000000) throw Error('JPEG');
     const bytes = Utilities.base64Decode(p.dataUrl.split(',')[1]);
@@ -101,19 +134,21 @@ function submitReport(sheet,b,d) {
     if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Private');
     const programFolder = privateChild(folder, b.program);
     const dealerFolder = privateChild(programFolder, d.code + ' - ' + d.name);
+    const folders = new Map([...new Set(months)].map(m => [m,privateChild(dealerFolder,m)]));
+    const target = folders.size === 1 ? folders.get(months[0]) : dealerFolder;
     const receipt = Utilities.getUuid();
     const photos = blobs.map((blob,i) => {
-      const file = dealerFolder.createFile(blob);
+      const file = folders.get(months[i]).createFile(blob);
       files.push(file);
       const p = b.photos[i];
-      return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:String(p.gps||'').slice(0,80),capturedAt:String(p.capturedAt||'').slice(0,40)};
+      return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:[p.location.latitude.toFixed(5),p.location.longitude.toFixed(5)].join(', '),accuracy:p.location.accuracy,fixTime:p.location.timestamp,month:months[i],capturedAt:String(p.capturedAt||'').slice(0,40)};
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
-      MaPhieu:b.id, Dot:safe(b.period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
+      MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(b.note),
-      ThuMucAnh:'=HYPERLINK("https://drive.google.com/drive/folders/'+dealerFolder.getId()+'";"Xem ảnh")',
+      ThuMucAnh:'=HYPERLINK("https://drive.google.com/drive/folders/'+target.getId()+'";"Xem ảnh")',
       TrangThai:'Chờ duyệt', PhanHoiDuyet:'', ThoiGianGui:new Date().toISOString(),
       SoAnh:photos.length, LinkAnhJSON:JSON.stringify(photos), ChuongTrinh:safe(b.program)
     };

@@ -1,5 +1,5 @@
 import { Dealer, GpsCoords } from '../types/posm';
-import { sanitizePhone } from './format';
+import { formatTimeVN, formatDateVN, sanitizePhone } from './format';
 
 export interface TimemarkMetadata {
   dealer: Dealer;
@@ -11,36 +11,17 @@ export interface TimemarkMetadata {
   photoIndex: number;
   maxPhotos: number;
   capturedAt: Date;
-  gps?: GpsCoords | null;
-  gpsStatus: 'locating' | 'ready' | 'denied' | 'unavailable';
+  gps: GpsCoords;
+  address: string;
 }
 
-export function formatTimeVN(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+export function usableFix(gps: GpsCoords | null, time: number): gps is GpsCoords {
+  return !!gps && Math.abs(gps.latitude) <= 90 && Math.abs(gps.longitude) <= 180 &&
+    gps.accuracy >= 0 && gps.accuracy <= 50 && time >= gps.timestamp && time - gps.timestamp <= 10000;
 }
 
-export function formatDateVN(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
-}
-
-export function formatGpsLine(
-  gps?: GpsCoords | null,
-  status?: TimemarkMetadata['gpsStatus']
-): string {
-  if (gps) {
-    const lat = gps.latitude.toFixed(5);
-    const lng = gps.longitude.toFixed(5);
-    const acc =
-      typeof gps.accuracy === 'number' && gps.accuracy > 0 && gps.accuracy <= 500
-        ? ` (±${Math.round(gps.accuracy)}m)`
-        : '';
-    return `GPS: ${lat}, ${lng}${acc}`;
-  }
-  if (status === 'locating') return 'GPS: Đang định vị...';
-  if (status === 'denied') return 'GPS: Chưa cấp quyền vị trí';
-  return 'GPS: Không khả dụng';
+export function formatGpsLine(gps: GpsCoords): string {
+  return `GPS: ${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} (±${Math.ceil(gps.accuracy)} m)`;
 }
 
 function truncateTextToWidth(
@@ -93,7 +74,7 @@ export function drawTimemarkOnCanvas(
   meta: TimemarkMetadata
 ): void {
   const shortEdge = Math.min(canvasWidth, canvasHeight);
-  const scale = Math.max(0.42, Math.min(1.25, shortEdge / 960));
+  const scale = Math.max(0.5, Math.min(2.3, shortEdge / 540));
 
   const margin = Math.max(8, Math.round(16 * scale));
   const padX = Math.max(7, Math.round(11 * scale));
@@ -117,10 +98,9 @@ export function drawTimemarkOnCanvas(
   const timeText = `${formatTimeVN(meta.capturedAt)} · ${formatDateVN(meta.capturedAt)}`;
   const badgeText = `HMB POSM · ${meta.photoIndex}/${meta.maxPhotos}`;
   const dealerLineRaw = `${meta.dealer.code} · ${meta.dealer.name}`;
-  const addressRaw =
-    meta.dealer.address?.trim() || `${meta.dealer.district}, ${meta.dealer.province}`;
+  const addressRaw = 'Google Maps (ước tính): ' + meta.address;
   const tdvLineRaw = `TDV: ${meta.tdvName.trim()} · ${sanitizePhone(meta.tdvPhone)} · ${meta.period}`;
-  const gpsLineRaw = formatGpsLine(meta.gps, meta.gpsStatus);
+  const gpsLineRaw = formatGpsLine(meta.gps);
   const noteRaw = meta.note?.trim() ? `Ghi chú: ${meta.note.trim()}` : '';
 
   // Measure lines to fit box width tightly
@@ -143,13 +123,18 @@ export function drawTimemarkOnCanvas(
   const dealerW = Math.ceil(ctx.measureText(dealerLine).width);
 
   ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
-  const addressLine = truncateTextToWidth(ctx, addressRaw, contentMaxWidth);
-  const addressW = Math.ceil(ctx.measureText(addressLine).width);
+  const lines: string[] = [];
+  for (const word of addressRaw.split(/\s+/)) {
+    const last = lines.length - 1;
+    if (last < 0 || ctx.measureText(lines[last] + ' ' + word).width > contentMaxWidth) lines.push(word);
+    else lines[last] += ' ' + word;
+  }
+  const addressW = Math.max(...lines.map(line => Math.ceil(ctx.measureText(line).width)));
 
   const tdvLine = truncateTextToWidth(ctx, tdvLineRaw, contentMaxWidth);
   const tdvW = Math.ceil(ctx.measureText(tdvLine).width);
 
-  const gpsLine = truncateTextToWidth(ctx, gpsLineRaw, contentMaxWidth);
+  const gpsLine = gpsLineRaw;
   const gpsW = Math.ceil(ctx.measureText(gpsLine).width);
 
   const noteLine = noteRaw ? truncateTextToWidth(ctx, noteRaw, contentMaxWidth) : '';
@@ -169,8 +154,8 @@ export function drawTimemarkOnCanvas(
     row1H +
     gapHeader +
     (dealerH + gapSmall) * 2 +
-    infoH * 3 +
-    gapSmall * 2 +
+    infoH * (2 + lines.length) +
+    gapSmall * (1 + lines.length) +
     (noteLine ? gapSmall + infoH : 0);
 
   const boxH = totalTextH + padY * 2;
@@ -228,11 +213,13 @@ export function drawTimemarkOnCanvas(
   ctx.fillText(dealerLine, textX, cursorY);
   cursorY += dealerH + gapSmall;
 
-  // Row 3: Dealer Address
+  // Row 3: Capture address
   ctx.font = `500 ${infoFontSize}px ${fontFamily}`;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.fillText(addressLine, textX, cursorY);
-  cursorY += infoH + gapSmall;
+  for (const line of lines) {
+    ctx.fillText(line, textX, cursorY, finalContentW);
+    cursorY += infoH + gapSmall;
+  }
 
   // Row 4: TDV Name · Phone · Period
   ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
@@ -241,7 +228,7 @@ export function drawTimemarkOnCanvas(
 
   // Row 5: GPS Coordinates
   ctx.fillStyle = meta.gps ? '#FDE68A' : 'rgba(255, 255, 255, 0.72)';
-  ctx.fillText(gpsLine, textX, cursorY);
+  ctx.fillText(gpsLine, textX, cursorY, finalContentW);
 
   // Optional Row 6: General Note
   if (noteLine) {

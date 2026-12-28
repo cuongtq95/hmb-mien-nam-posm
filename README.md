@@ -31,7 +31,11 @@ Mở trình duyệt tại `http://localhost:3010`.
 
 ## Kết nối Google Sheets & Google Drive
 
-Trang công khai cho phép xem danh sách đại lý và gửi phiếu không cần đăng nhập. Chỉ nhập dữ liệu có thể công khai vào 5 cột đầu của DaiLy. Địa chỉ chi tiết ở cột F không trả về trình duyệt. Ảnh được lưu theo cấu trúc `Ảnh nghiệm thu / Tên chương trình / Mã đại lý - Tên đại lý / Mã phiếu_số thứ tự.jpg`. Thư mục riêng tư được tạo khi nhận phiếu đầu tiên và dùng lại khi tên không đổi.
+Trang công khai cho phép xem danh sách đại lý và gửi phiếu không cần đăng nhập. Chỉ nhập dữ liệu có thể công khai vào 5 cột đầu của DaiLy. Địa chỉ chi tiết ở cột F không trả về trình duyệt. Ảnh được lưu theo cấu trúc `Ảnh nghiệm thu / Tên chương trình / Mã đại lý - Tên đại lý / YYYY-MM / Mã phiếu_số thứ tự.jpg`. Thư mục riêng tư được tạo khi nhận phiếu đầu tiên và dùng lại khi tên không đổi.
+
+Khi chụp, trình duyệt cần quyền camera và định vị chính xác. Nút chụp chỉ mở nếu thiết bị báo sai số tối đa 50 m và vị trí được lấy trong vòng 10 giây. Ảnh giữ thời gian, tọa độ và sai số lúc bấm chụp. Google Maps ước tính địa chỉ từ tọa độ. Khi mất mạng, chọn Thử lại để giữ nguyên ảnh và vị trí. Dữ liệu thiết bị không chứng minh vị trí tuyệt đối.
+
+Tháng của từng ảnh tính theo giờ Việt Nam lúc chụp. Cột Đợt ghi tháng của ảnh mới. Xem ảnh mở thư mục tháng hoặc thư mục đại lý nếu phiếu có ảnh thuộc nhiều tháng. Cột Địa chỉ vẫn là thông tin đại lý.
 
 Trong Tra cứu, bộ lọc Chương trình áp dụng cho cả đại lý và SĐT TDV. Chọn Tất cả chương trình để xem cả phiếu cũ chưa gắn chương trình. Tổng đại lý, tổng phiếu và trạng thái được tính lại trên kết quả đã lọc.
 
@@ -51,5 +55,5 @@ Tra cứu lọc lịch sử trên trình duyệt hiện tại và dùng mã xác
 ## Triển khai lên tên miền riêng
 
 - **Cloudflare Pages**: Kết nối repo hoặc kéo thả thư mục `dist/`. File `public/_headers` đã cấu hình sẵn `Permissions-Policy: camera=(self)` và `X-Robots-Tag: noindex, nofollow`.
-- **Vercel**: Import thư mục `hmb-mien-nam-posm`, thiết lập biến môi trường `VITE_APPS_SCRIPT_URL` và `VITE_DEFAULT_PERIOD`. File `vercel.json` đã cấu hình sẵn header quyền camera.
+- **Vercel**: Import thư mục `hmb-mien-nam-posm`, thiết lập biến môi trường `VITE_APPS_SCRIPT_URL`. File `vercel.json` đã cấu hình sẵn header quyền camera.
 - Lưu ý: Trình duyệt di động yêu cầu **HTTPS** để mở camera trực tiếp.

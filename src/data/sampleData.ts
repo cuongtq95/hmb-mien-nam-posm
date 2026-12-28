@@ -1,7 +1,5 @@
 import { Dealer, PosmSubmission } from '../types/posm';
 
-export const DEFAULT_PERIOD =
-  (import.meta.env.VITE_DEFAULT_PERIOD as string | undefined)?.trim() || 'Tháng 12/2026';
 
 export const SAMPLE_DEALERS: Dealer[] = [
   {

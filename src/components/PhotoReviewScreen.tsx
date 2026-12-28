@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatGpsLine } from '../utils/timemark';
 import {
   Camera,
   Trash2,
@@ -164,7 +165,8 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
                 </p>
                 {photo.gps && (
                   <p className="text-[11px] text-[#6B5E5E] tabular-nums">
-                    GPS: {photo.gps.latitude.toFixed(5)}, {photo.gps.longitude.toFixed(5)}
+                    {formatGpsLine(photo.gps)}
+                    <span className="block">Google Maps (ước tính) · {photo.address}</span>
                   </p>
                 )}
               </div>
