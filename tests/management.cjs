@@ -5,6 +5,12 @@ ctx.reply=d=>d
 const header=['Chương trình','Tháng chụp','Mã đại lý','Tên đại lý','Số ảnh','Thư mục ảnh','Trạng thái','Ảnh 1','Ảnh 2','Ảnh 3','Phản hồi duyệt','Ghi chú','Họ tên TDV','Số điện thoại','Thời gian gửi','Đợt','Mã phiếu','Tỉnh thành','Quận huyện','Địa chỉ','LinkAnhJSON','Khu vực','Mã TDV','Loại POSM','Nhãn hàng','Người duyệt','Lúc duyệt']
 const data=[header,...Array.from({length:235},(_,i)=>['Test','12/2026','DL','Test',1,'','Chờ duyệt','','','','','','','0900000000',new Date(1740000000000+i*60000).toISOString(),'x','ID'+i,'','','','[]'])]
 const sheet={getLastColumn:()=>header.length,getLastRow:()=>data.length,getRange:(r,c,h,w)=>{const rows=()=>data.slice(r-1,r-1+h).map(a=>a.slice(c-1,c-1+w));return {getDisplayValues:rows,getValues:rows}}}
+for(const last of [0,1]){
+  const result=ctx.publicHistory({getLastRow:()=>last})
+  assert.equal(result.items.length,0)
+  assert.equal(result.nextOffset,null)
+  assert.equal(result.total,0)
+}
 const all=[0,100,200].map(start=>ctx.publicHistory(sheet,'','',start))
 assert.deepEqual(all.map(r=>r.items.length),[100,100,35])
 assert.equal(all[0].items[0].id,'ID234')
@@ -33,6 +39,8 @@ const db={...sheet,getDataRange:()=>({getDisplayValues:()=>rows}),getRange:(r,c,
 })}
 const api=(action,params={})=>ctx.management(db,{action,...params})
 const login=i=>api('login',{code:roles[i].repeat(5)}).token
+for(let i=0;i<40;i++)assert.equal(api('login',{code:'invalid'.repeat(5)}).ok,false)
+assert.equal(api('adminRows',{token:'x'.repeat(72)}).expired,true)
 const token=login(0),trade=login(2)
 assert(!api('adminRows',{role:roles[2]}).ok)
 assert.equal(api('adminRows',{token,role:roles[2]}).items.length,1)
@@ -47,5 +55,7 @@ assert.equal(rows[2][10],"'Ảnh mờ")
 assert(!api('review',{...payload,token:trade}).ok)
 assert(api('review',{...payload,id:'HMB-0'}).ok)
 assert.equal(rows[1][6],'Đã duyệt')
+ctx.adminKeys=()=>[[roles[0],'updated'.repeat(6)]]
+assert.equal(api('review',{...payload,token:trade}).expired,true)
 api('logout',{token});assert(!api('adminRows',{token}).ok)
 console.log('PASS regional review, scope, conflict, validation, logout')

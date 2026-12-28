@@ -366,14 +366,16 @@ function reportPreviews(sheet, ids) {
 }
 
 function publicHistory(sheet, dealerCode, phone, offset) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return reply({ok:true,items:[],total:0,nextOffset:null});
   const c = reportColumns(sheet);
   const code = String(dealerCode || '').trim().toUpperCase();
   const all = !phone && !code;
   const start = all && Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
   // Avoid loading the whole column of JPEG previews to sort a history page.
   const width = 1 + Math.max(c.MaPhieu,c.MaDaiLy,c.TenDaiLy,c.ChuongTrinh,c.ThoiGianGui,c.TrangThai,
-    c.SoAnh,c.SoDienThoai,c.Dot,c.ThangChup || 0);
-  const rows = sheet.getRange(1,1,sheet.getLastRow(),width).getDisplayValues().slice(1)
+    c.SoAnh,c.SoDienThoai,c.Dot,c.ThangChup || 0,c.PhanHoiDuyet || 0);
+  const rows = sheet.getRange(1,1,lastRow,width).getDisplayValues().slice(1)
     .map((r,i) => ({r,n:i+2}))
     .filter(({r}) => r[c.MaPhieu] && (!phone || lookupPhone(r[c.SoDienThoai]) === phone) &&
       (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
@@ -520,26 +522,38 @@ function sessionHash(value) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,value,Utilities.Charset.UTF_8));
 }
 
+function adminHashes(fresh) {
+  const cache = CacheService.getScriptCache();
+  const key = 'posm:adminHashes:v1';
+  const saved = !fresh && cache.get(key);
+  if (saved) return JSON.parse(saved);
+  const hashes = adminKeys().map(([role,code]) => [role,sessionHash(code)]);
+  cache.put(key,JSON.stringify(hashes),30);
+  return hashes;
+}
+
 function management(sheet,b) {
   const cache = CacheService.getScriptCache();
   const denied = () => reply({ok:false,error:'Mã không hợp lệ hoặc phiên đã hết hạn.',expired:true});
   if (b.action==='login') {
-    const bucket = 'login:'+Math.floor(Date.now()/60000);
+    if (typeof b.code!=='string' || b.code.length<20 || b.code.length>100) return denied();
+    const hash = sessionHash(b.code);
+    const match = adminHashes(false).filter(([,key]) => hash===key);
+    const minute = Math.floor(Date.now()/60000);
+    const bucket = 'login:'+minute+':'+(match.length===1 ? match[0][0] : 'invalid');
     const count = Number(cache.get(bucket)||0);
     if (count>=35) return reply({ok:false,error:'Thử lại sau một phút.'});
     cache.put(bucket,String(count+1),90);
-    if (typeof b.code!=='string' || b.code.length<20 || b.code.length>100) return denied();
-    const match = adminKeys().filter(([,key]) => b.code===key);
     if (match.length!==1) return denied();
     const role = match[0][0], token = Utilities.getUuid()+Utilities.getUuid();
-    cache.put('session:'+sessionHash(token),JSON.stringify([role,sessionHash(b.code)]),14400);
+    cache.put('session:'+sessionHash(token),JSON.stringify([role,hash]),14400);
     return reply({ok:true,role,token});
   }
   if (typeof b.token!=='string' || b.token.length!==72) return denied();
   const key = 'session:'+sessionHash(b.token);
   if (b.action==='logout') { cache.remove(key); return reply({ok:true}); }
   const [role,hash] = JSON.parse(cache.get(key)||'[]');
-  if (!role || !adminKeys().some(([r,k])=>r===role && hash===sessionHash(k))) return denied();
+  if (!role || !adminHashes(b.action==='review').some(([r,k])=>r===role && hash===k)) return denied();
   if (b.action==='adminRows') return tracking(sheet,role);
   if (b.action!=='review' || typeof b.id!=='string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id)) return denied();
   const reason = String(b.reason||'').trim().slice(0,500);

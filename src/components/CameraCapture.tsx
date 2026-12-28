@@ -1,5 +1,5 @@
 import { makeThumbnail } from '../utils/thumbnail';
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useLayoutEffect, useEffect, useRef, useState, useCallback } from 'react';
 import {
   ArrowLeft,
   AlertTriangle,
@@ -69,6 +69,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   onFinishToReview,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
+  const addressJobs = useRef(new Map<string, AbortController>());
+  useLayoutEffect(() => {
+    const jobs = addressJobs.current;
+    return () => {
+      jobs.forEach(job => job.abort());
+      jobs.clear();
+    };
+  }, []);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -102,7 +110,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const canTakeMoreAfterPending = totalIfConfirmed < maxPhotos;
 
   // Lock page scroll & track visualViewport accurately across mobile orientation changes
-  useEffect(() => {
+  useLayoutEffect(() => {
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
@@ -111,7 +119,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     const prevBodyInset = body.style.inset;
     const prevBodyWidth = body.style.width;
     const prevBodyHeight = body.style.height;
-    const prevScrollY = window.scrollY;
 
     window.scrollTo(0, 0);
     html.style.overflow = 'hidden';
@@ -147,7 +154,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       body.style.inset = prevBodyInset;
       body.style.width = prevBodyWidth;
       body.style.height = prevBodyHeight;
-      window.scrollTo(0, prevScrollY);
     };
   }, []);
 
@@ -187,10 +193,10 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         if (!active) return;
         const { latitude, longitude, accuracy } = coords;
         const received = Date.now();
-        // Normalize sub-second clock skew without making old samples fresh.
+        // Clamp future device times to receipt time, preserving the age of stale fixes.
         const sample = Math.floor(timestamp);
         const fix = { latitude, longitude, accuracy,
-          timestamp: sample > received + 1000 ? 0 : Math.min(sample, received) };
+          timestamp: Number.isFinite(sample) ? Math.min(sample, received) : 0 };
         setGps(fix);
         setGpsStatus(usableFix(fix, Date.now()) ? 'ready' : 'locating');
         timer = window.setTimeout(locate, 4000);
@@ -214,11 +220,13 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     : gpsStatus === 'denied' ? 'Cho phép vị trí chính xác cho trang này, rồi nhấn nút định vị để thử lại'
     : gpsStatus === 'unavailable' ? 'Bật định vị và nhấn GPS để thử lại'
     : gps && gps.accuracy > 150 ? `Sai số ±${Math.ceil(gps.accuracy)} m. Cần ≤ 150 m để chụp`
+    : gps && Date.now() - gps.timestamp > 10000 ? 'Vị trí đã cũ. Nhấn GPS để lấy lại vị trí.'
     : indoor && !indoorAllowed ? `GPS ±${Math.ceil(gps!.accuracy)} m · Đợi thêm ${Math.max(1, Math.ceil((5000 - elapsed()) / 1000))} giây`
     : 'Đang lấy vị trí mới để mở nút chụp…';
 
   const stopStream = useCallback(() => {
     cameraReqIdRef.current += 1;
+    if (videoRef.current) videoRef.current.srcObject = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -227,6 +235,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   }, []);
 
   const startCamera = useCallback(async () => {
+    if (videoRef.current) videoRef.current.srcObject = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -403,18 +412,22 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     setPendingId(id);
     if (rawCtx && navigator.onLine) {
       const controller = new AbortController();
+      addressJobs.current.set(id, controller);
       const timeout = window.setTimeout(() => controller.abort(), 3000);
       resolvePhotoAddress(position, shot.capturedAt, controller.signal).then(address => {
         if (!controller.signal.aborted) onAddress(stamp(raw, address));
       }).catch(() => { /* The GPS-stamped copy is already usable. */ })
-        .finally(() => window.clearTimeout(timeout));
+        .finally(() => { window.clearTimeout(timeout); addressJobs.current.delete(id); });
     }
     setIsFlashing(true);
     window.setTimeout(() => setIsFlashing(false), 120);
   };
 
   const handleRetakePending = () => {
-    if (pendingPhoto) onRetake(pendingPhoto.id);
+    if (pendingPhoto) {
+      addressJobs.current.get(pendingPhoto.id)?.abort();
+      onRetake(pendingPhoto.id);
+    }
     setPendingId('');
   };
 
@@ -577,7 +590,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 <p className="text-[9.5px] text-white/85 leading-tight truncate">Chụp ngay với GPS · Maps chạy ngầm</p>
 
                 <p className="text-[9.5px] text-white/85 leading-tight truncate tabular-nums">
-                  TDV: {tdvName.trim()} · {sanitizePhone(tdvPhone)} · {capturePeriod(now)}
+                  TDV: {dealer.repCode} {tdvName.trim()} · {sanitizePhone(tdvPhone)} · {capturePeriod(now)}
                 </p>
 
                 <p

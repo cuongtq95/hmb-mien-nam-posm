@@ -1,11 +1,11 @@
 import {Followup,Retake,useTeam} from './Field';
 import { PhotoStrip } from './PhotoStrip';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
 import { Dealer,PosmSubmission } from '../types/posm';
 import { fetchHistoryPage, isDemoMode } from '../services/posmApi';
-import { formatDateTimeVN, normalizeText } from '../utils/format';
-import { StatusBadge } from './StatusBadge';
+import { normalizeText } from '../utils/format';
+import { ReportHeading } from './ReportHeading';
 
 interface LocalHistoryModalProps {
   dealers:Dealer[];
@@ -117,6 +117,18 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
     return ()=>clearInterval(tick)
   },[items,isOpen,shared,loading,loadingMore])
   const {area,rep,regional,controls}=useTeam(dealers,'posm:historyTeam',true)
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const { style } = document.body;
+    const { position, top, width, minWidth } = style;
+    const y = window.scrollY;
+    Object.assign(style, { position: 'fixed', top: -y + 'px', width: '100%', minWidth: '100vw' });
+    return () => {
+      Object.assign(style, { position, top, width, minWidth });
+      window.scrollTo(0, y);
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
   const codes=new Set(regional.filter(d=>!rep||d.repCode===rep).map(d=>d.code))
   const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
@@ -163,9 +175,9 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
         <div className="p-3 sm:p-5 min-h-0 overflow-y-auto overscroll-contain space-y-4">
           {!isDemoMode() && (
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <button aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>
-              <button aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({submissions.length})</button>
-              {shared && <button disabled={loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
+              <button type="button" aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>
+              <button type="button" aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({submissions.length})</button>
+              {shared && <button type="button" disabled={loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
             </div>
           )}
           {shared && !loading && !error && (
@@ -202,19 +214,9 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                     style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 148px' }}
                     className="rounded-xl border border-[#EAE0E0] bg-[#FCF9F9] p-3.5 space-y-2"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm text-[#1F1A1A] break-words">
-                          {item.dealerName}{' '}
-                          <span className="text-[#C8161D] font-semibold">({item.dealerCode})</span>
-                        </p>
-                        <p className="text-xs text-[#6B5E5E] tabular-nums">
-                          {item.program && <strong className="block">{item.program}</strong>}
-                          {item.submittedAt ? formatDateTimeVN(item.submittedAt) : item.period} · {item.photoCount} ảnh
-                        </p>
-                      </div>
-                      <StatusBadge status={item.status} />
-                    </div>
+                    <p className="font-bold text-sm break-words">{item.dealerName} <span className="text-red-700">({item.dealerCode})</span></p>
+                    {item.program && <p className="text-xs text-stone-600">{item.program}</p>}
+                    <ReportHeading item={item} />
 
                     <Followup row={item} retake={retake}/>
                     {item.note && (

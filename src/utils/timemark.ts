@@ -122,7 +122,26 @@ export function drawTimemarkOnCanvas(
   const row1Width = timeW + row1Gap + badgeW;
 
   ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
-  const programW = Math.ceil(ctx.measureText(meta.program).width);
+  const programLines: string[] = [];
+  let current = '';
+  for (const word of meta.program.trim().split(/\s+/)) {
+    const candidate = current ? current + ' ' + word : word;
+    if (ctx.measureText(candidate).width <= contentMaxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) programLines.push(current);
+    current = '';
+    for (const char of word) {
+      if (current && ctx.measureText(current + char).width > contentMaxWidth) {
+        programLines.push(current);
+        current = '';
+      }
+      current += char;
+    }
+  }
+  if (current) programLines.push(current);
+  const programW = Math.max(0, ...programLines.map(line => Math.ceil(ctx.measureText(line).width)));
   const dealerLine = truncateTextToWidth(ctx, dealerLineRaw, contentMaxWidth);
   const dealerW = Math.ceil(ctx.measureText(dealerLine).width);
 
@@ -158,7 +177,7 @@ export function drawTimemarkOnCanvas(
   const totalTextH =
     row1H +
     gapHeader +
-    (dealerH + gapSmall) * 2 +
+    (dealerH + gapSmall) * (1 + programLines.length) +
     infoH * (2 + lines.length) +
     gapSmall * (1 + lines.length) +
     (noteLine ? gapSmall + infoH : 0);
@@ -213,8 +232,10 @@ export function drawTimemarkOnCanvas(
   // Row 2: Dealer Code + Name
   ctx.font = `700 ${dealerFontSize}px ${fontFamily}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(meta.program, textX, cursorY, finalContentW);
-  cursorY += dealerH + gapSmall;
+  for (const line of programLines) {
+    ctx.fillText(line, textX, cursorY);
+    cursorY += dealerH + gapSmall;
+  }
   ctx.fillText(dealerLine, textX, cursorY);
   cursorY += dealerH + gapSmall;
 

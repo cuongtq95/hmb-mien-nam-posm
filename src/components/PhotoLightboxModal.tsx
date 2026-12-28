@@ -26,7 +26,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
   const [error, setError] = useState(false);
   const dealerName = item.dealerName.replace(/\s*\(demo\)\s*$/i, '').trim();
   const subtitle = [...new Set([item.program, item.period]
-    .flatMap(value => (value || '').normalize('NFC').split('·'))
+    .map(value => (value || '').normalize('NFC'))
     .map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean))].join(' · ');
   const photo = item.photos[index];
   const count = Math.min(3, item.photoCount);
@@ -90,15 +90,15 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             <h2 className="text-sm font-bold line-clamp-2">{dealerName} <span className="whitespace-nowrap">({item.dealerCode})</span></h2>
             <p className="text-xs text-stone-600 line-clamp-2">{subtitle}</p>
           </div>
-          <button aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className="p-3 disabled:opacity-40"
+          <button type="button" aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className="p-3 disabled:opacity-40"
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
-          <button aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
+          <button type="button" aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
         <div className="overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
           {error ? (
             <div className="text-center p-8 text-sm" role="alert">
               <p>Không tải được ảnh {index + 1}. Hãy kiểm tra kết nối hoặc liên hệ người quản lý phiếu.</p>
-              <button className="mt-3 rounded-lg bg-red-700 px-4 py-2" onClick={() => {
+              <button type="button" className="mt-3 rounded-lg bg-red-700 px-4 py-2" onClick={() => {
                 forgetPhoto(item.id, index);
                 cache.current.delete(index);
                 setError(false);
@@ -121,9 +121,9 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
           )}
         </div>
         <div className="flex items-center justify-between gap-2 p-2 text-sm font-semibold">
-          <button className="p-3 text-red-700 disabled:opacity-30" disabled={!index} onClick={() => select(index - 1)}>Ảnh trước</button>
+          <button type="button" className="p-3 text-red-700 disabled:opacity-30" disabled={!index} onClick={() => select(index - 1)}>Ảnh trước</button>
           <span>Ảnh {index + 1}/{count}</span>
-          <button className="p-3 text-red-700 disabled:opacity-30" disabled={index + 1 >= count} onClick={() => select(index + 1)}>Ảnh sau</button>
+          <button type="button" className="p-3 text-red-700 disabled:opacity-30" disabled={index + 1 >= count} onClick={() => select(index + 1)}>Ảnh sau</button>
         </div>
         {children&&<div className="shrink-0 max-h-[38dvh] overflow-y-auto px-3 pb-3 space-y-2 text-sm">{children}</div>}
         {photo?.note && <p className="px-4 pb-3 text-sm max-h-20 overflow-auto break-words">{photo.note}</p>}

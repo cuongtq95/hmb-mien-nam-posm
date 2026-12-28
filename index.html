@@ -11,14 +11,17 @@
     <link rel="preconnect" href="https://script.google.com" crossorigin />
     <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
     <link rel="preload" as="image" href="./logo-hmb-mien-nam.png" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/montserrat/files/montserrat-vietnamese-wght-normal.woff2" />
     <script data-endpoint="%VITE_APPS_SCRIPT_URL%">
-      const endpoint = document.currentScript.dataset.endpoint.trim();
-      if (endpoint.startsWith('https://script.google.com/') && window.AbortSignal?.timeout) {
-        window.posmCatalog = fetch(endpoint, {
-          method: 'POST', credentials: 'omit', body: '{"action":"dealers"}',
-          signal: AbortSignal.timeout(22000)
-        }).catch(() => null);
-      }
+      (() => {
+        const endpoint = document.currentScript.dataset.endpoint.trim();
+        if (endpoint.startsWith('https://script.google.com/') && window.AbortSignal?.timeout) {
+          window.posmCatalog = fetch(endpoint, {
+            method: 'POST', credentials: 'omit', body: '{"action":"dealers"}',
+            signal: AbortSignal.timeout(22000)
+          }).catch(() => null);
+        }
+      })();
     </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon.ico" sizes="any" />

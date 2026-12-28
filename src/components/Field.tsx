@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Dealer, PosmSubmission } from '../types/posm'
-import { isDemoMode, request } from '../services/posmApi'
+import { isDemoMode, PosmApiError, request } from '../services/posmApi'
 import { formatDateTimeVN } from '../utils/format'
 import { PhotoStrip } from './PhotoStrip'
 
@@ -44,7 +44,7 @@ export function Followup({row,retake}:{row:PosmSubmission;retake:Retake}) {
 }
 
 export function useReports(session?:Session,expired?:()=>void) {
-  const [rows,setRows]=useState<Report[]|null>(null)
+  const [rows,setRows]=useState<Report[]|null>(()=>isDemoMode()?[]:null)
   const [error,setError]=useState('')
   const [version,refresh]=useState(0)
   useEffect(()=>{
@@ -58,7 +58,7 @@ export function useReports(session?:Session,expired?:()=>void) {
         if(active){setRows(res.items.map((r:Report)=>({...r,photos:[],period:r.period||''})));setError('')}
       }catch(e){
         if(active){
-          if(e instanceof Error && e.message.includes('hết hạn'))expired?.()
+          if(e instanceof PosmApiError && e.expired)expired?.()
           setError('Chưa cập nhật được dữ liệu. Thử tải lại.')
         }
       }finally{busy=false}
@@ -104,20 +104,18 @@ export function Stats({data}:{data:ReturnType<typeof counts>}){
 
 type Props={dealers:Dealer[];loadingCatalog?:boolean;onRepChange?:(name:string)=>void;program:string;onSelect?:(d:Dealer)=>void;programs?:string[];open?:Open;retake?:Retake}
 export function Field({dealers,loadingCatalog,onRepChange,program,onSelect,programs,open,retake}:Props){
-  const {area,rep,controls,regional,reps}=useTeam(dealers,onSelect?'posm:captureTeam':'posm:lookupTeam')
-  const assignedName = reps.get(rep) || ''
-  useEffect(()=>{onRepChange?.(assignedName)},[assignedName,onRepChange])
+  const {area,rep,controls,regional,reps}=useTeam(dealers,onSelect?'posm:captureTeam':'posm:lookupTeam',false,onRepChange)
   const [selected,pick]=useState('')
   const {rows,error,reload}=useReports()
   const list=regional.filter(d=>rep&&d.repCode===rep)
   const filter=onSelect?program:selected
   const reports=latest((rows||[]).filter(r=>!filter||r.program===filter))
   return <div className={onSelect?'space-y-3':panel+' mb-4'}>
-    {!onSelect&&<div className="flex items-center justify-between"><h2 className="font-bold">Tiến độ theo TDV</h2><button className={action} onClick={reload}>Cập nhật</button></div>}
+    {!onSelect&&<div className="flex items-center justify-between"><h2 className="font-bold">Tiến độ theo TDV</h2><button type="button" className={action} onClick={reload}>Cập nhật</button></div>}
     {controls}
     {programs&&<Select title="Chương trình của TDV" values={programs} value={selected} onChange={pick}/>}
     {area&&!loadingCatalog&&!reps.size&&<p className="text-sm">Chưa phân công TDV tại khu vực này.</p>}
-    {rep&&error&&<button className={action} onClick={reload}>{error}</button>}
+    {rep&&error&&<button type="button" className={action} onClick={reload}>{error}</button>}
     {rep&&!loadingCatalog&&rows&&!onSelect&&<Stats data={counts(list,reports)}/>}
     {rep&&loadingCatalog&&<div role="status" aria-label="Đang tải danh sách khách hàng" className="h-12 bg-stone-100 rounded-xl motion-safe:animate-pulse"/>}
     {rep&&!loadingCatalog&&<div className="divide-y divide-stone-100 max-h-96 overflow-auto">
@@ -134,7 +132,7 @@ export function Field({dealers,loadingCatalog,onRepChange,program,onSelect,progr
     </div>}
   </div>
 }
-export function useTeam(dealers:Dealer[],key:string,history=false){
+export function useTeam(dealers:Dealer[],key:string,history=false,onRepChange?:(name:string)=>void){
   const [{area,rep},setFilter]=useState<{area:string;rep:string}>(()=>{
     try{return JSON.parse(localStorage.getItem(key)||'null')||{area:'',rep:''}}catch{return {area:'',rep:''}}
   })
@@ -146,9 +144,9 @@ export function useTeam(dealers:Dealer[],key:string,history=false){
   const reps=new Map(regional.filter(d=>d.repCode).map(d=>[d.repCode!,d.repName]))
   const controls=(
     <div className="grid grid-cols-2 gap-2">
-      <Select title="Khu vực" values={regions} value={area} empty={history?"Tất cả":"Chọn khu vực"} onChange={v=>update(v,'')}/>
+      <Select title="Khu vực" values={regions} value={area} empty={history?"Tất cả":"Chọn khu vực"} onChange={v=>{update(v,'');onRepChange?.('')}}/>
       <label className="text-xs font-semibold text-stone-600 min-w-0">TDV phụ trách
-        <select className="font-normal w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>update(area,e.target.value)}>
+        <select className="font-normal w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>{const code=e.target.value;update(area,code);onRepChange?.(reps.get(code)||'')}}>
           <option value="">{history?"Tất cả":"Chọn TDV"}</option>
           {[...reps].map(([code,name])=><option value={code} key={code}>{name} · {code}</option>)}
         </select>

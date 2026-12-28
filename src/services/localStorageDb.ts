@@ -3,6 +3,8 @@ import { PosmSubmission, TdvProfile, SubmitPosmPayload } from '../types/posm';
 const LOCAL_SUBMISSIONS_KEY = import.meta.env.VITE_APPS_SCRIPT_URL?.trim()
   ? 'hmb_posm_live_submissions_v1'
   : 'hmb_posm_local_submissions_v1';
+let historyFallback: PosmSubmission[] | undefined;
+const historyKey = 'history:' + LOCAL_SUBMISSIONS_KEY;
 const TDV_PROFILE_KEY = 'hmb_posm_tdv_profile_v1';
 const IDB_NAME = 'hmb_posm_media_db';
 const IDB_STORE = 'photos';
@@ -63,6 +65,14 @@ export async function latestDraft(): Promise<SubmitPosmPayload | undefined> {
   await writes;
   const db = await openMediaDb();
   try {
+    const backup = await new Promise<PosmSubmission[] | undefined>((resolve, reject) => {
+      const req = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(historyKey);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (Array.isArray(backup) && backup[0]?.id !== getLocalSubmissions()[0]?.id) {
+      historyFallback = backup;
+    }
     const rows = await new Promise<Array<SubmitPosmPayload & { savedAt: number }>>((resolve, reject) => {
       const req = db.transaction(IDB_STORE).objectStore(IDB_STORE)
         .getAll(IDBKeyRange.bound(draftPrefix, draftPrefix + '\uffff'));
@@ -84,6 +94,14 @@ export function pruneMedia() {
         for (const photo of item.photos) if (photo.localKey) retained.add(photo.localKey);
       }
     }
+    for (const name of ['hmb_posm_live_submissions_v1', 'hmb_posm_local_submissions_v1']) {
+      const backup = store.get('history:' + name);
+      backup.onsuccess = () => {
+        for (const item of backup.result || []) {
+          for (const photo of item.photos) if (photo.localKey) retained.add(photo.localKey);
+        }
+      };
+    }
     const keys = store.openKeyCursor();
     keys.onsuccess = () => {
       const cursor = keys.result;
@@ -98,33 +116,35 @@ export function pruneMedia() {
 }
 
 export async function finishDraft(submission: PosmSubmission, payload: SubmitPosmPayload) {
-  saveLocalSubmission(submission);
+  const next = updatedHistory(submission);
   await mutate(store => {
+    store.put(next, historyKey);
     for (const [index, photo] of payload.photos.entries()) {
       store.put(photo.dataUrl, submission.photos[index].localKey!);
     }
     store.delete(draftPrefix + submission.id);
   });
+  saveLocalSubmission(submission);
   await pruneMedia().catch(() => {});
 }
 
 export async function loadPhotoDataUrl(key: string): Promise<string | null> {
+  const db = await openMediaDb().catch(() => null);
+  if (!db) return null;
   try {
-    const db = await openMediaDb();
-    const result = await new Promise<string | null>((resolve, reject) => {
+    return await new Promise<string | null>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const req = tx.objectStore(IDB_STORE).get(key);
       req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
       req.onerror = () => reject(req.error ?? new Error('Lỗi đọc ảnh cục bộ.'));
     });
-    db.close();
-    return result;
   } catch {
     return null;
-  }
+  } finally { db.close(); }
 }
 
 export function getLocalSubmissions(): PosmSubmission[] {
+  if (historyFallback) return historyFallback;
   try {
     const raw = window.localStorage.getItem(LOCAL_SUBMISSIONS_KEY);
     if (!raw) return [];
@@ -135,10 +155,20 @@ export function getLocalSubmissions(): PosmSubmission[] {
   }
 }
 
-export function saveLocalSubmission(submission: PosmSubmission): PosmSubmission[] {
+function updatedHistory(submission: PosmSubmission) {
   const existing = getLocalSubmissions().filter((item) => item.id !== submission.id);
-  const next = [submission, ...existing].slice(0, 100);
-  window.localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(next));
+  return [submission, ...existing].slice(0, 100);
+}
+
+export function saveLocalSubmission(submission: PosmSubmission): PosmSubmission[] {
+  const next = updatedHistory(submission);
+  try {
+    window.localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(next));
+    historyFallback = undefined;
+  } catch {
+    // finishDraft already committed the same index with its photos in IndexedDB.
+    historyFallback = next;
+  }
   return next;
 }
 

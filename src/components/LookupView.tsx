@@ -1,3 +1,4 @@
+import { ReportHeading } from './ReportHeading';
 import {Followup,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -22,18 +23,6 @@ import {
   normalizeText,
   normalizeLookupPhone,
 } from '../utils/format';
-
-function ReportHeading({item}:{item:PosmSubmission}) {
-  return <div className="space-y-1">
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <span title={item.id} className="min-w-0 max-w-full [overflow-wrap:anywhere] text-[11px] min-[375px]:text-xs sm:text-sm tracking-tight font-semibold tabular-nums">{item.id}</span>
-      <StatusBadge status={item.status} className="shrink-0 max-sm:text-[10px] max-sm:px-1.5"/>
-    </div>
-    <p className="text-xs font-medium text-stone-600 tabular-nums">
-      {item.submittedAt ? formatDateTimeVN(item.submittedAt).slice(0,16) : item.period} · {item.photoCount} ảnh
-    </p>
-  </div>
-}
 
 function captureMonth(date: Date) {
   const [, month, year] = formatDateVN(date).split('/');
@@ -361,8 +350,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
       {!demoMode && (
         <p className="text-sm text-[#6B5E5E]">
-          {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt chỉ hiện trên trình duyệt đã gửi.'
-            : 'Nhập đầy đủ SĐT TDV để tìm phiếu từ mọi thiết bị. Chọn đại lý trong kết quả để xem ảnh.'}
+          {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt được hiển thị công khai.'
+            : 'Nhập đầy đủ SĐT TDV để tìm phiếu từ mọi thiết bị. Ảnh và phản hồi duyệt được hiển thị công khai.'}
         </p>
       )}
 

@@ -49,6 +49,7 @@ export function App() {
   const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [catalogNotice,setCatalogNotice] = useState('');
+  const [manualRefresh, setManualRefresh] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   const isLoadingDealers = refreshing && dealers.length === 0;
   const [dealerError, setDealerError] = useState<string | null>(null);
@@ -77,12 +78,16 @@ export function App() {
   const [lookupInitialDealer, setLookupInitialDealer] = useState<Dealer | null>(null);
   const [lookupInitialPhone, setLookupInitialPhone] = useState<string>('');
 
+  const catalogVersion = useRef(0);
   const loadDealers = useCallback(async (refresh = false) => {
+    const version = ++catalogVersion.current;
     setCatalogNotice('');
+    setManualRefresh(refresh);
     setRefreshing(true);
     setDealerError(null);
     try {
       const catalog = await fetchCatalog(refresh);
+      if (version !== catalogVersion.current) return;
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
       if(refresh){
@@ -91,10 +96,11 @@ export function App() {
         setCatalogNotice((sample?'Dữ liệu mẫu':'Danh sách đại lý')+' · '+catalog.dealers.length+' điểm bán · Cập nhật lúc '+time);
       }
     } catch (err) {
+      if (version !== catalogVersion.current) return;
       setDealerError(initial ? 'Chưa cập nhật được. Đang dùng danh sách đã lưu trên máy.'
         : err instanceof Error ? err.message : 'Không tải được danh sách đại lý.');
     } finally {
-      setRefreshing(false);
+      if (version === catalogVersion.current) setRefreshing(false);
     }
   }, [initial,demoMode]);
 
@@ -121,6 +127,7 @@ export function App() {
     window.addEventListener('online', network);
     window.addEventListener('offline', network);
     latestDraft().then(draft => {
+      if (active) setLocalHistory(getLocalSubmissions());
       if (!active || !draft?.photos.length) return;
       setIdentity({ id: draft.id, retryKey: draft.retryKey });
       setProgram(draft.program);
@@ -298,6 +305,16 @@ export function App() {
     setActiveTab('tra-cuu');
   };
 
+  const cameraScroll = useRef<number | null>(null);
+  const openCamera = () => {
+    cameraScroll.current = window.scrollY;
+    setCaptureStage('camera');
+  };
+  useLayoutEffect(() => {
+    if (captureStage === 'camera' || cameraScroll.current === null) return;
+    window.scrollTo(0, cameraScroll.current);
+    cameraScroll.current = null;
+  }, [captureStage]);
   if (!hydrated) return <p role="status" className="p-5 text-center">Đang mở phiên nghiệm thu…</p>;
   const camera = activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer ? (
         <CameraCapture
@@ -362,7 +379,7 @@ export function App() {
             {...{kind,brand,setKind,setBrand,demoMode}}
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
-            refreshing={refreshing}
+            refreshing={refreshing && manualRefresh}
             catalogNotice={catalogNotice}
             dealerError={dealerError}
             selectedDealer={selectedDealer}
@@ -380,7 +397,7 @@ export function App() {
             onChangeTdvName={setTdvName}
             onChangeTdvPhone={setTdvPhone}
             onChangeNote={setNote}
-            onContinue={() => setCaptureStage(capturedPhotos.length ? 'review' : 'camera')}
+            onContinue={() => capturedPhotos.length ? setCaptureStage('review') : openCamera()}
           />
         )}
 
@@ -397,7 +414,7 @@ export function App() {
             submitError={submitError}
             onUpdatePhotoNote={handleUpdatePhotoNote}
             onRemovePhoto={handleRemovePhoto}
-            onCaptureMore={() => setCaptureStage('camera')}
+            onCaptureMore={openCamera}
             onBackToForm={() => setCaptureStage('form')}
             onSubmit={handleSubmitReport}
           />

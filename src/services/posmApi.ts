@@ -7,7 +7,12 @@ import { normalizeLookupPhone, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
+export class PosmApiError extends Error {
+  constructor(message: string, readonly expired: boolean) { super(message); }
+}
+
 export async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
+  if (isDemoMode()) throw new Error('Chức năng này cần kết nối máy chủ POSM.');
   const response = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -17,7 +22,7 @@ export async function request(payload: Record<string, unknown>, signal?: AbortSi
   });
   if (!response.ok) throw new Error(`Không kết nối được POSM (HTTP ${response.status}).`);
   const result = await response.json();
-  if (result.ok !== true) throw new Error(result.error || 'Không xử lý được yêu cầu.');
+  if (result.ok !== true) throw new PosmApiError(result.error || 'Không xử lý được yêu cầu.', result.expired === true);
   return result;
 }
 
@@ -79,15 +84,22 @@ export function savedCatalog(): Catalog | null {
 }
 
 export function fetchCatalog(refresh = false) {
-  if (!pendingCatalog) {
+  if (refresh || !pendingCatalog) {
     let timer: number;
     const timeout = new Promise<never>((_, reject) => {
       timer = window.setTimeout(() => reject(new Error('Tải danh sách quá lâu. Vui lòng thử lại.')), 24000);
     });
-    pendingCatalog = Promise.race([loadCatalog(refresh), timeout]).finally(() => {
+    const current: Promise<Catalog> = Promise.race([loadCatalog(refresh), timeout]).then(catalog => {
+      if (current === pendingCatalog && !isDemoMode()) {
+        try { localStorage.setItem(catalogKey, JSON.stringify({ time: Date.now(), ...catalog })); }
+        catch { /* Storage is optional. */ }
+      }
+      return catalog;
+    }).finally(() => {
       window.clearTimeout(timer);
-      pendingCatalog = undefined;
+      if (current === pendingCatalog) pendingCatalog = undefined;
     });
+    pendingCatalog = current;
   }
   return pendingCatalog;
 }
@@ -100,7 +112,7 @@ async function loadCatalog(refresh: boolean): Promise<Catalog> {
 
   // The HTML starts this read while the main bundle is still downloading.
   const page = window as Window & { posmCatalog?: Promise<Response | null> };
-  const startup = page.posmCatalog;
+  const startup = refresh ? undefined : page.posmCatalog;
   delete page.posmCatalog;
   const response = await startup;
   if (startup && !response?.ok) throw new Error('Không kết nối được danh sách đại lý. Vui lòng tải lại.');
@@ -109,10 +121,7 @@ async function loadCatalog(refresh: boolean): Promise<Catalog> {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
   if (!Array.isArray(json.programs)) throw new Error('Không tải được danh sách chương trình.');
-  const catalog = { dealers: json.dealers, programs: json.programs };
-  try { localStorage.setItem(catalogKey, JSON.stringify({ time: Date.now(), ...catalog })); }
-  catch { /* Continue without persistence if storage is full. */ }
-  return catalog;
+  return { dealers: json.dealers, programs: json.programs };
 }
 
 // No persistent copies of other users' images. Share one request per photo across dialogs.
@@ -215,12 +224,18 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
     fetchPublicHistory(normalizedCode),
     refreshStatuses(localMatches).catch(() => localMatches),
   ]);
+  return mergeHistory(shared, local);
+}
+
+function mergeHistory(shared: PosmSubmission[], local: PosmSubmission[]) {
   const own = new Map(local.map(item => [item.id, item]));
   const combined = shared.map(row => {
     const item = own.get(row.id);
     if (!item) return row;
     own.delete(row.id);
-    return { ...item, thumbs: row.thumbs, status: row.status };
+    return { ...item, thumbs: row.thumbs ?? item.thumbs, status: row.status,
+      reviewNote: row.reviewNote ?? item.reviewNote, period: row.period || item.period,
+      publicMonths: row.publicMonths ?? item.publicMonths };
   });
   return [...own.values(), ...combined];
 }
@@ -244,12 +259,7 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
     request({ action: 'lookupByPhone', phone: cleanPhone }),
     refreshStatuses(localMatches).catch(() => localMatches),
   ]);
-  const own = new Map(local.map(item => [item.id, item]));
-  return readPublicRows(result).map(row => {
-    const item = own.get(row.id);
-    if (!item) return row;
-    return { ...item, thumbs: row.thumbs, status: row.status, period: row.period, publicMonths: row.publicMonths };
-  });
+  return mergeHistory(readPublicRows(result), local);
 }
 
 export async function submitPosmReport(payload: SubmitPosmPayload): Promise<PosmSubmission> {

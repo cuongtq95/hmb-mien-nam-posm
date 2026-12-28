@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Dealer } from '../types/posm'
 import { formatDateTimeVN, normalizeText } from '../utils/format'
-import { request } from '../services/posmApi'
+import { isDemoMode, PosmApiError, request } from '../services/posmApi'
 import { PhotoStrip } from './PhotoStrip'
 import { action,Badge,counts,latest,outcome,panel,rate,regions,Report,Select,Session,Stats,useReports } from './Field'
 
@@ -14,6 +14,7 @@ export function Management(props:Props) {
   const {session,setSession}=props
   const [busy,wait]=useState(false)
   const [error,show]=useState('')
+  if(isDemoMode())return <p role="status" className={panel}>Chế độ mẫu đang tắt chức năng quản lý. Cần kết nối Google Apps Script để đăng nhập.</p>
   if(session)return <Board {...props} session={session} expired={()=>{setSession();show('Phiên đã hết hạn. Đăng nhập lại.')}}/>
   return <form className={panel+' max-w-sm mx-auto mt-5'} onSubmit={async e=>{
     e.preventDefault()
@@ -28,7 +29,7 @@ export function Management(props:Props) {
     <p className="text-sm text-stone-600">Dùng mã của khu vực hoặc Trade Marketing để duyệt ảnh và xem tiến độ.</p>
     <input aria-label="Mã quản lý" className="w-full border rounded-xl px-3 py-3" required type="password" autoComplete="current-password" name="code" placeholder="Mã quản lý"/>
     {error&&<p role="alert" className="text-red-800 text-sm">{error}</p>}
-    <button disabled={busy} className="bg-red-700 rounded-xl min-h-11 text-white font-bold w-full">{busy?'Đang kiểm tra…':'Đăng nhập'}</button>
+    <button type="submit" disabled={busy} className="bg-red-700 rounded-xl min-h-11 text-white font-bold w-full">{busy?'Đang kiểm tra…':'Đăng nhập'}</button>
   </form>
 }
 
@@ -66,7 +67,7 @@ function Decision({row,session,expired,onSaved}:ReviewTools & {row:Report}){
       const result=await request({action:'review',id:row.id,decision,reason,expected:row.status,previous:row.reviewNote,token:session.token},AbortSignal.timeout(30000))
       onSaved(row.id,result.status,result.reviewNote??'')
     }catch(e){
-      if(e instanceof Error&&e.message.includes('hết hạn'))expired()
+      if(e instanceof PosmApiError&&e.expired)expired()
       else show(e instanceof Error?e.message:'Chưa cập nhật.')
     }finally{wait(false)}
   }
@@ -74,13 +75,13 @@ function Decision({row,session,expired,onSaved}:ReviewTools & {row:Report}){
     {error&&<p className="text-red-800" role="alert">{error}</p>}
     {advanced&&<p className="text-emerald-800 font-medium">{row.status}</p>}
       <div className="flex gap-2">
-        <button disabled={busy||row.status==="Đã duyệt"} className="flex-1 disabled:opacity-40 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
-        <button disabled={busy} className={action+' flex-1'} onClick={()=>toggle(!reject)}>{reject?'Hủy':'Từ chối'}</button>
+        <button type="button" disabled={busy||row.status==="Đã duyệt"} className="flex-1 disabled:opacity-40 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
+        <button type="button" disabled={busy} className={action+' flex-1'} onClick={()=>toggle(!reject)}>{reject?'Hủy':'Từ chối'}</button>
       </div>
       {reject&&<div className="space-y-2">
-        <div className="flex gap-1 flex-wrap">{['Ảnh mờ','Thiếu sản phẩm','Sai vị trí trưng bày'].map(r=><button className="bg-stone-100 rounded-lg p-2 text-xs" key={r} onClick={()=>setReason(r)}>{r}</button>)}</div>
+        <div className="flex gap-1 flex-wrap">{['Ảnh mờ','Thiếu sản phẩm','Sai vị trí trưng bày'].map(r=><button type="button" className="bg-stone-100 rounded-lg p-2 text-xs" key={r} onClick={()=>setReason(r)}>{r}</button>)}</div>
         <textarea maxLength={500} className="w-full border rounded-lg p-2" placeholder="Lý do công khai cho TDV" value={reason} onChange={e=>setReason(e.target.value)}/>
-        <button className={action} disabled={!reason.trim()||busy} onClick={()=>send('reject')}>Yêu cầu chụp lại</button>
+        <button type="button" className={action} disabled={!reason.trim()||busy} onClick={()=>send('reject')}>Yêu cầu chụp lại</button>
       </div>}
   </>
 }
@@ -120,6 +121,7 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   const team=scope.filter(d=>!area||area===d.region)
   const filtered=(rows||[]).filter(r=>(!program||r.program===program)&&inPeriod(r.submittedAt,mode,date))
   const visible=filtered.filter(r=>!area||area===r.region)
+  const customersByCode=new Map(team.map(d=>[d.code,d]))
   const assigned=new Map(team.map(d=>[d.code,d.region]))
   const map=latest(visible.filter(r=>assigned.get(r.dealerCode)===r.region))
   const queue=visible.filter(r=>!status||outcome(r.status)===status)
@@ -134,8 +136,8 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     <div className={panel}>
       <div className="flex items-center gap-2 flex-wrap">
         <strong className="mr-auto">{session.role}</strong>
-        <button className={action} onClick={reload}>Tải lại</button>
-        <button className="text-sm text-stone-600" onClick={()=>{setSession();void request({action:'logout',token:session.token}).catch(()=>{})}}>Đăng xuất</button>
+        <button type="button" className={action} onClick={reload}>Tải lại</button>
+        <button type="button" className="text-sm text-stone-600" onClick={()=>{setSession();void request({action:'logout',token:session.token}).catch(()=>{})}}>Đăng xuất</button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {all&&<Select title="Khu vực" values={regions} value={area} onChange={setArea}/>}
@@ -147,14 +149,14 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
       {error&&<p role="alert">{error}</p>}
     </div>
     {notice&&<div role="status" className="sticky top-[76px] z-20 flex justify-between items-center gap-2 shadow-sm rounded-xl bg-emerald-50 px-3 text-sm text-emerald-900">
-      <span className="break-all">{notice}</span><button className="min-h-11 shrink-0" onClick={()=>announce('')}>Đóng</button>
+      <span className="break-all">{notice}</span><button type="button" className="min-h-11 shrink-0" onClick={()=>announce('')}>Đóng</button>
     </div>}
     {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{team,map,allowed:area?[area]:allowed,scope,filtered,ranking,tools}}/>:<>
       <h2 className="font-bold">Duyệt ảnh · {queue.length} phiếu</h2>
       <div className="grid sm:grid-cols-2 gap-3 items-start">
-        {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} {...tools}/>)}
+        {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={customersByCode.get(row.dealerCode)} {...tools}/>)}
       </div>
-      {limit<queue.length&&<button className={action} onClick={()=>more(limit+24)}>Xem thêm</button>}
+      {limit<queue.length&&<button type="button" className={action} onClick={()=>more(limit+24)}>Xem thêm</button>}
     </>}
   </section>
 }
@@ -185,7 +187,7 @@ function Dashboard({team,map,allowed,scope,filtered,ranking,tools}:{
       <p className="text-xs text-stone-600">Chọn khu vực hoặc TDV để xem khách hàng và duyệt ảnh. Tuần bắt đầu từ thứ Hai theo giờ Việt Nam.</p>
       {allowed.map(region=>{
         const data=counts(scope.filter(d=>d.region===region),latest(filtered.filter(r=>r.region===region)))
-        return <button key={region} type="button" id={"region-"+region.replaceAll(" ","-")} aria-label={"Xem khách hàng khu vực "+region} onClick={e=>drill({region},e.currentTarget.id)} className="block w-full text-left space-y-1 rounded-xl px-2 py-2 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600">
+        return <button type="button" key={region} id={"region-"+region.replaceAll(" ","-")} aria-label={"Xem khách hàng khu vực "+region} onClick={e=>drill({region},e.currentTarget.id)} className="block w-full text-left space-y-1 rounded-xl px-2 py-2 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600">
           <span className="flex items-center gap-2 text-sm font-semibold">{region} · {data.done}/{data.total} KH<ChevronRight size={17} className="ml-auto shrink-0 text-red-700" aria-hidden/></span>
           {[data.coverage,data.approved].map((pct,i)=><span key={i} className="flex items-center gap-2 text-xs">
             <span className="w-24">{i?'Đạt / đã chụp':'Đã chụp / tổng'}</span>
@@ -200,9 +202,9 @@ function Dashboard({team,map,allowed,scope,filtered,ranking,tools}:{
       <div className="overflow-x-auto">
         <table className="w-full text-right text-sm md:whitespace-nowrap max-md:block">
           <thead className="max-md:sr-only"><tr>{['TDV',...progressLabels].map(x=><th key={x} className="p-2 first:text-left text-xs text-stone-600">{x}</th>)}</tr></thead>
-          <tbody className="max-md:block">{ranking.map(r=><tr className="max-md:grid max-md:grid-cols-3 max-md:gap-y-2 max-md:py-3 max-md:text-left border-t border-stone-100 cursor-pointer hover:bg-red-50"
-            onClick={()=>drill({region:r.d.region,rep:r.d.repCode},repId(r.d))} key={r.d.region+'/'+r.d.repCode}>
-            <td className="max-md:col-span-full min-w-0 md:p-2 text-left font-semibold"><button type="button" id={repId(r.d)}
+          <tbody className="max-md:block">{ranking.map(r=><tr className="max-md:grid max-md:grid-cols-3 max-md:gap-y-2 max-md:py-3 max-md:text-left border-t border-stone-100 hover:bg-red-50"
+            key={r.d.region+'/'+r.d.repCode}>
+            <td className="max-md:col-span-full min-w-0 md:p-2 text-left font-semibold"><button type="button" id={repId(r.d)} onClick={()=>drill({region:r.d.region,rep:r.d.repCode},repId(r.d))}
               className="block max-w-full min-h-11 text-left text-red-800" aria-label={'Xem khách hàng của '+r.d.repName+' '+r.d.repCode}>
               <span className="inline-flex items-center gap-1">{r.d.repName||'Chưa phân công'}<ChevronRight size={14} aria-hidden/></span><small className="block text-stone-500">{r.d.region} · {r.d.repCode}</small></button></td>
             {[r.done+'/'+r.total,r.coverage+'%',r.pass,r.total-r.done,rate(r.fail,r.done)+'%'].map((value,i)=>(
@@ -280,7 +282,7 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       <div role="group" aria-label="Trạng thái khách hàng" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {buckets.map((name,i)=>{
           const n=i===0?customers.length:customers.filter(x=>x.label===name).length
-          return <button key={name} type="button" aria-pressed={name===status}
+          return <button type="button" key={name} aria-pressed={name===status}
             className={'flex items-center justify-between gap-1 min-h-11 px-2.5 rounded-xl text-xs font-semibold sm:flex-col sm:py-2 '+(i===0?'col-span-2 sm:col-span-1 ':'')+
               (status===name?colors[i]+' text-white':'bg-stone-50 text-stone-700 hover:bg-stone-100')}
             onClick={()=>{setStatus(name);setLimit(18)}}>
@@ -304,6 +306,6 @@ function CustomerList({scope,dealers,reports,tools,back}:{
         </details>}
       </div>)}
     </div>
-    {limit<visible.length&&<button className={action} onClick={()=>setLimit(n=>n+18)}>Xem thêm khách hàng</button>}
+    {limit<visible.length&&<button type="button" className={action} onClick={()=>setLimit(n=>n+18)}>Xem thêm khách hàng</button>}
   </>
 }

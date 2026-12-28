@@ -218,7 +218,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={tdvName}
                 onChange={(e) => onChangeTdvName(e.target.value)}
                 placeholder={demoMode?"Nhập họ tên TDV":"Chưa chọn TDV"}
-                className="read-only:bg-stone-50 read-only:text-stone-600 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
+                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
               />
               {!demoMode&&<p id="tdv-name-hint" className="mt-1 text-xs text-stone-500">Tự điền khi chọn TDV hoặc đại lý.</p>}
             </div>
@@ -239,7 +239,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={tdvPhone}
                 onChange={(e) => onChangeTdvPhone(e.target.value)}
                 placeholder="Ví dụ 0901234567"
-                className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:ring-2 transition-all tabular-nums ${
+                className={`read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:ring-2 transition-all tabular-nums ${
                   tdvPhone.trim().length > 0 && !isPhoneValid
                     ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/15'
                     : 'border-[#DFD5D5] focus:border-[#C8161D] focus:ring-[#C8161D]/15'
@@ -266,7 +266,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={note}
                 onChange={(e) => onChangeNote(e.target.value)}
                 placeholder="Ví dụ đã đặt standee trước cửa"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
+                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
               />
             </div>
           </div>

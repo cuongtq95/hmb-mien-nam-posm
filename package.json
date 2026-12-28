@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "test": "node tests/management.cjs",
     "dev": "vite --port=3010 --host=0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port=4173 --host=0.0.0.0",
