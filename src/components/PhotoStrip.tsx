@@ -66,7 +66,7 @@ export function PhotoStrip({ item, onOpen }: {
           {thumbs?.[i] ? (
             <img loading="lazy" decoding="async" src={'data:image/jpeg;base64,' + thumbs[i]}
               alt={`Ảnh thu nhỏ ${i + 1}`} className="h-full w-full object-cover" />
-          ) : <ImageIcon className="h-5 w-5" />}
+          ) : <span className="flex flex-col items-center text-[10px] leading-tight"><ImageIcon className="h-4 w-4" />Mở ảnh</span>}
           <span className="absolute bottom-0 right-0 rounded-tl-md bg-black/65 px-1.5 text-[10px] font-semibold text-white">
             {i + 1}/{item.photoCount}
           </span>

@@ -13,6 +13,7 @@
 @layer base {
   html,
   body {
+    max-width: 100vw;
     font-family: var(--font-sans);
     background-color: #FAF7F7;
     color: #1F1A1A;
@@ -41,40 +42,36 @@ body:has(.posm-history, dialog[open]) {
   overflow-wrap: normal;
   white-space: nowrap;
   text-overflow: ellipsis;
+  box-sizing: border-box;
   min-width: 0;
-}
-.posm-shell select:not(.posm-select) {
-  appearance: none;
-  -webkit-appearance: none;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-appearance: none !important;
+  appearance: none !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236B5E5E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
-  background-position: right .55rem center;
+  background-position: right .75rem center;
   background-repeat: no-repeat;
   background-size: 1rem;
-  padding-right: 1.85rem;
+  padding-right: 2.5rem !important;
+}
+.posm-shell select::picker-icon {
+  display: none !important;
 }
 .posm-shell label > select {
   height: 2.75rem;
   vertical-align: top;
 }
 @media (forced-colors: active) {
-  .posm-shell select:not(.posm-select) {
-    appearance: auto;
+  .posm-shell select {
+    -webkit-appearance: auto !important;
+    appearance: auto !important;
     background-image: none;
-    padding-right: .25rem;
+    padding-right: .25rem !important;
+  }
+  .posm-shell select::picker-icon {
+    display: revert !important;
   }
 }
-
-select.posm-select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background-image: none;
-}
-
-select.posm-select::picker-icon {
-  display: none;
-}
-
 
 .posm-shell {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);

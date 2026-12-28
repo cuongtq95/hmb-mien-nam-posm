@@ -70,9 +70,7 @@ export async function latestDraft(): Promise<SubmitPosmPayload | undefined> {
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
-    if (Array.isArray(backup) && backup[0]?.id !== getLocalSubmissions()[0]?.id) {
-      historyFallback = backup;
-    }
+    if (Array.isArray(backup)) historyFallback = mergeLocalHistory(getLocalSubmissions(), backup);
     const rows = await new Promise<Array<SubmitPosmPayload & { savedAt: number }>>((resolve, reject) => {
       const req = db.transaction(IDB_STORE).objectStore(IDB_STORE)
         .getAll(IDBKeyRange.bound(draftPrefix, draftPrefix + '\uffff'));
@@ -116,15 +114,15 @@ export function pruneMedia() {
 }
 
 export async function finishDraft(submission: PosmSubmission, payload: SubmitPosmPayload) {
-  const next = updatedHistory(submission);
-  await mutate(store => {
-    store.put(next, historyKey);
+  // Older drafts may have no valid submission time. Stamp once when first committed.
+  const saved = Number.isFinite(Date.parse(submission.submittedAt)) ? submission :
+    { ...submission, submittedAt: new Date().toISOString() };
+  await commitHistory([saved], store => {
     for (const [index, photo] of payload.photos.entries()) {
       store.put(photo.dataUrl, submission.photos[index].localKey!);
     }
     store.delete(draftPrefix + submission.id);
   });
-  saveLocalSubmission(submission);
   await pruneMedia().catch(() => {});
 }
 
@@ -143,8 +141,7 @@ export async function loadPhotoDataUrl(key: string): Promise<string | null> {
   } finally { db.close(); }
 }
 
-export function getLocalSubmissions(): PosmSubmission[] {
-  if (historyFallback) return historyFallback;
+function readLocalHistory(): PosmSubmission[] {
   try {
     const raw = window.localStorage.getItem(LOCAL_SUBMISSIONS_KEY);
     if (!raw) return [];
@@ -155,21 +152,63 @@ export function getLocalSubmissions(): PosmSubmission[] {
   }
 }
 
-function updatedHistory(submission: PosmSubmission) {
-  const existing = getLocalSubmissions().filter((item) => item.id !== submission.id);
-  return [submission, ...existing].slice(0, 100);
+// Merge by receipt, not by array position. Review updates may arrive out of order across tabs.
+function mergeLocalHistory(...sources: PosmSubmission[][]): PosmSubmission[] {
+  const byId = new Map<string, PosmSubmission>();
+  const time = (row: PosmSubmission) => Date.parse(row.submittedAt) || 0;
+  for (const rows of sources) {
+    for (const row of rows) {
+      if (!row?.id) continue;
+      const old = byId.get(row.id);
+      const newerReview = (row.statusCheckedAt || 0) - (old?.statusCheckedAt || 0);
+      if (!old || newerReview > 0 || (newerReview === 0 && time(row) > time(old))) {
+        byId.set(row.id, row);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a,b) => time(b) - time(a)).slice(0,100);
 }
 
-export function saveLocalSubmission(submission: PosmSubmission): PosmSubmission[] {
-  const next = updatedHistory(submission);
+export function getLocalSubmissions(): PosmSubmission[] {
+  return mergeLocalHistory(readLocalHistory(), historyFallback || []);
+}
+
+function mirrorHistory(rows: PosmSubmission[]) {
+  const next = mergeLocalHistory(rows, getLocalSubmissions());
   try {
     window.localStorage.setItem(LOCAL_SUBMISSIONS_KEY, JSON.stringify(next));
     historyFallback = undefined;
   } catch {
-    // finishDraft already committed the same index with its photos in IndexedDB.
     historyFallback = next;
   }
   return next;
+}
+
+export function saveLocalSubmission(submission: PosmSubmission) {
+  return mirrorHistory([submission]);
+}
+
+// Read and update the index in the same transaction as the photos, including across tabs.
+async function commitHistory(changes: PosmSubmission[], writeMedia?: (store: IDBObjectStore) => void) {
+  let committed: PosmSubmission[] = [];
+  await mutate(store => {
+    const read = store.get(historyKey);
+    read.onsuccess = () => {
+      committed = mergeLocalHistory(changes, getLocalSubmissions(), Array.isArray(read.result) ? read.result : []);
+      store.put(committed, historyKey);
+    };
+    writeMedia?.(store);
+  });
+  return mirrorHistory(committed);
+}
+
+export async function persistReviewUpdates(rows: PosmSubmission[]) {
+  try {
+    return await commitHistory(rows);
+  } catch {
+    // Private browsing can leave only localStorage available.
+    return mirrorHistory(rows);
+  }
 }
 
 export function getSavedTdvProfile(): TdvProfile {

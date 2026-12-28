@@ -91,9 +91,10 @@ export function App() {
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
       if(refresh){
-        const sample = demoMode || (catalog.dealers.length>0 && catalog.dealers.every(d=>/^DEMO\d+$/i.test(d.code)));
+        const sample = catalog.dealers.length > 0 && catalog.dealers.every(d=>/^DEMO\d+$/i.test(d.code));
+        const source = demoMode ? 'Demo ngoại tuyến' : sample ? 'Google Sheets · Đại lý mẫu' : 'Google Sheets';
         const time = new Date().toLocaleTimeString('vi-VN',{hour12:false});
-        setCatalogNotice((sample?'Dữ liệu mẫu':'Danh sách đại lý')+' · '+catalog.dealers.length+' điểm bán · Cập nhật lúc '+time);
+        setCatalogNotice(source+' · '+catalog.dealers.length+' điểm bán · Cập nhật lúc '+time);
       }
     } catch (err) {
       if (version !== catalogVersion.current) return;

@@ -62,6 +62,7 @@ export interface PosmSubmission {
   note: string;
   status: PosmStatus;
   reviewNote?: string;
+  statusCheckedAt?: number;
   submittedAt: string; // ISO string
   photoCount: number;
   photos: SubmissionPhotoRef[];

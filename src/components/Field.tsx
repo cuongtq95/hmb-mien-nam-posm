@@ -123,7 +123,7 @@ export function Field({dealers,loadingCatalog,onRepChange,program,onSelect,progr
         const row=reports.get(d.code)
         const title=<><span className="min-w-0 break-words">{d.name}<small className="block text-stone-500">{d.code}</small></span>
           <span className="shrink-0">{rows?<Badge status={row?.status}/>:error||!navigator.onLine?null:
-            <span role="status" aria-label="Đang tải trạng thái" className="block h-5 w-20 rounded-md bg-stone-100 motion-safe:animate-pulse"/>}</span></>
+            <span className="text-xs text-stone-500">Đang tải…</span>}</span></>
         return onSelect?<button key={d.code} type="button" className="w-full text-left text-sm py-3 flex justify-between gap-2 items-center hover:bg-red-50" onClick={()=>onSelect(d)}>{title}</button>:
         <div key={d.code} className="py-3 space-y-2 text-sm"><div className="flex justify-between gap-2">{title}</div>
           {row&&open&&retake&&<><p>{row.program} · {formatDateTimeVN(row.submittedAt)}</p><PhotoStrip key={row.id} item={row} onOpen={open}/><Followup row={row} retake={retake}/></>}

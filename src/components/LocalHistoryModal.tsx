@@ -1,3 +1,4 @@
+import { getLocalSubmissions, persistReviewUpdates } from '../services/localStorageDb';
 import {Followup,Retake,useTeam} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
@@ -59,25 +60,38 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   }
   const [refresh, setRefresh] = useState(0);
   const [localRows, setLocalRows] = useState(submissions);
+  const [localLoading, setLocalLoading] = useState(false);
   const [localError, setLocalError] = useState(false);
   useEffect(() => {
-    setLocalRows(submissions);
+    if (!isOpen) return;
+    setLocalRows(getLocalSubmissions());
     setLocalError(false);
-  }, [submissions]);
+  }, [isOpen, submissions]);
   useEffect(() => {
-    if (!isOpen || shared || isDemoMode() || !submissions.length) return;
+    setLocalLoading(false);
+    if (!isOpen || shared || isDemoMode()) return;
     let controller: AbortController | undefined;
     let active = true;
     let busy = false;
     const sync = async () => {
       if (busy || document.hidden) return;
       busy = true;
+      setLocalLoading(true);
+      const checkedAt = Date.now();
       controller = new AbortController();
       const timer = window.setTimeout(() => controller?.abort(), 25000);
       try {
-        const rows = await refreshStatuses(submissions, controller.signal);
-        if (!controller.signal.aborted) {
-          setLocalRows(rows);
+        const local = getLocalSubmissions();
+        const rows = await refreshStatuses(local, controller.signal);
+        if (!active || controller.signal.aborted) return;
+        const changes = rows.flatMap((row, i) => {
+          const old = local[i];
+          if (old.status === row.status && old.submittedAt === row.submittedAt && old.reviewNote === row.reviewNote) return [];
+          return [{ ...row, statusCheckedAt: checkedAt }];
+        });
+        const latest = changes.length ? await persistReviewUpdates(changes) : local;
+        if (active) {
+          setLocalRows(latest);
           setLocalError(false);
         }
       } catch {
@@ -85,6 +99,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
       } finally {
         window.clearTimeout(timer);
         busy = false;
+        if (active) setLocalLoading(false);
       }
     };
     void sync();
@@ -159,11 +174,11 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   useLayoutEffect(() => {
     if (!isOpen) return;
     const { style } = document.body;
-    const { position, top, width, minWidth } = style;
+    const { position, top, width } = style;
     const y = window.scrollY;
-    Object.assign(style, { position: 'fixed', top: -y + 'px', width: '100%', minWidth: '100vw' });
+    Object.assign(style, { position: 'fixed', top: -y + 'px', width: '100%' });
     return () => {
-      Object.assign(style, { position, top, width, minWidth });
+      Object.assign(style, { position, top, width });
       window.scrollTo(0, y);
     };
   }, [isOpen]);
@@ -215,8 +230,13 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
           {!isDemoMode() && (
             <div className="flex items-center gap-2 text-sm font-semibold">
               <button type="button" aria-pressed={shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(true)}>Tất cả</button>
-              <button type="button" aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({submissions.length})</button>
-              {(shared || !isDemoMode()) && <button type="button" disabled={shared && loading} className="ml-auto text-red-700 py-2" onClick={() => setRefresh(n => n + 1)}>Tải lại</button>}
+              <button type="button" aria-pressed={!shared} className="rounded-xl px-3 py-2 aria-pressed:bg-red-50 aria-pressed:text-red-700" onClick={() => setShared(false)}>Máy này ({localRows.length})</button>
+              {(shared || !isDemoMode()) && <button type="button" disabled={shared ? loading : localLoading}
+                aria-busy={shared ? loading : localLoading}
+                className="ml-auto text-red-700 py-2 disabled:opacity-60"
+                onClick={() => setRefresh(n => n + 1)}>
+                {(shared ? loading : localLoading) ? 'Đang tải…' : 'Tải lại'}
+              </button>}
             </div>
           )}
           {shared && !loading && !error && (

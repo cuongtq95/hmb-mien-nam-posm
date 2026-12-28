@@ -701,7 +701,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                               setSelectedPeriod(e.target.value);
                               setSelectedStatusFilter(null);
                             }}
-                            className="posm-select w-full min-h-[46px] appearance-none pl-3.5 pr-10 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm font-medium text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
+                            className="w-full min-h-[46px] pl-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm font-medium text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
                           >
                             <option value="ALL">Tất cả các đợt</option>
                             {availablePeriods.map((period) => (
@@ -710,10 +710,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
                               </option>
                             ))}
                           </select>
-                          <ChevronDown
-                            className="w-4 h-4 text-[#6B5E5E] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                            aria-hidden="true"
-                          />
                         </div>
                       </div>
 
