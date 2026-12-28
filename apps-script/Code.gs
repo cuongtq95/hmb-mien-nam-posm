@@ -73,6 +73,19 @@ function doPost(e) {
     if (b.action === 'photoAddress') return photoAddress(b);
     const db = SpreadsheetApp.openById(SHEET_ID);
     const sheet = db.getSheetByName('NghiemThu');
+    if (['login','logout','adminRows','review'].includes(b.action)) return management(sheet,b);
+    if (b.action==='progress') return tracking(sheet,'');
+    if (b.action==='customerPhone') {
+      const phone = lookupPhone(b.phone);
+      if (!phone) return reply({ok:false,error:'Nhập đủ số điện thoại khách hàng.'});
+      const cache = CacheService.getScriptCache(), key = 'phones:'+Math.floor(Date.now()/60000);
+      const n = Number(cache.get(key)||0);
+      if (n>=60) return reply({ok:false,error:'Vui lòng thử lại sau một phút.'});
+      cache.put(key,String(n+1),90);
+      const codes = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
+        .filter(r=>lookupPhone(r[8])===phone).map(r=>r[0].trim());
+      return reply({ok:true,codes});
+    }
     if (b.action === 'previews') return reportPreviews(sheet, b.ids);
     if (b.action === 'submit' && b.retryKey) {
       if (typeof b.retryKey !== 'string' || !/^[a-f0-9-]{36}$/.test(b.retryKey)) throw Error('Draft');
@@ -87,12 +100,19 @@ function doPost(e) {
     }
     if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode, '', b.offset);
     if (b.action === 'dealers' || b.action === 'submit') {
-      const {programs, dealers} = catalog(db, b.action === 'dealers' && b.refresh === true);
+      const {programs, dealers} = catalog(db, b.action === 'submit' || b.refresh === true);
       if (b.action === 'submit' && !programs.includes(b.program)) {
         return reply({ok:false,error:'Chương trình không còn trong danh sách. Vui lòng tải lại danh sách.'});
       }
       if (b.action === 'dealers') return reply({ok:true,programs,dealers:dealers.map(d => ({...d,address:''}))});
-      return submitReport(sheet,b,dealers.find(d => d.code === b.dealerCode && d.name === b.dealerName));
+      const matches = dealers.filter(d=>d.code===b.dealerCode);
+      const d = matches[0];
+      if (matches.length!==1 || d.name!==b.dealerName || !REGIONS.includes(d.region) || !d.repCode || !d.repName ||
+          b.repCode!==d.repCode || b.region!==d.region || b.tdvName!==d.repName) {
+        return reply({ok:false,error:'Phân công đã thay đổi. Tải lại danh sách và kiểm tra TDV.'});
+      }
+      if (!TYPES.includes(b.kind) || !BRANDS.includes(b.brand)) return reply({ok:false,error:'Chọn loại POSM và nhãn hàng.'});
+      return submitReport(sheet,b,d);
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
     const wanted = new Map(b.receipts.map(r => [r.id,r.receipt]));
@@ -115,7 +135,7 @@ function doPost(e) {
 // Cache chunks fit below the 100 KB per-key limit even for Vietnamese text.
 function catalog(db, refresh) {
   const cache = CacheService.getScriptCache();
-  const key = 'catalog-v1:' + SHEET_ID;
+  const key = 'catalog-v2:' + SHEET_ID;
   if (!refresh) {
     const saved = cache.get(key);
     if (saved) {
@@ -128,7 +148,7 @@ function catalog(db, refresh) {
     .slice(1).map(row => row[0].trim()).filter(Boolean))];
   const dealers = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
     .map(row => row.map(v => v.trim())).filter(r => r[0] && r[1])
-    .map(([code,name,province,district,region,address]) => ({code,name,province,district,region,address}));
+    .map(([code,name,province,district,region,address,repCode,repName]) => ({code,name,province,district,region,address,repCode,repName}));
   const data = {programs,dealers};
   const chunks = JSON.stringify(data).match(/.{1,23000}/gu);
   if (chunks && chunks.length < 200) {
@@ -191,13 +211,20 @@ function reportColumns(sheet) {
     const index = headers.findIndex(h => h.trim() === 'Ảnh '+i);
     if (index >= 0) columns['Anh'+i] = index;
   }
+  ['Region','Rep','Kind','Brand','Reviewer','Reviewed'].forEach((key,i)=>{
+    const idx = headers.indexOf(['Khu vực','Mã TDV','Loại POSM','Nhãn hàng','Người duyệt','Lúc duyệt'][i]);
+    if (idx<0) throw Error('Thiếu cột quản lý');
+    columns[key]=idx;
+  });
   return columns;
 }
 
 // Include the private per-draft key. A public report ID alone cannot retrieve a receipt.
 function draftFingerprint(b) {
   if (!b.retryKey) return '';
-  const payload = JSON.stringify([b.retryKey,b.id,b.program,b.dealerCode,b.tdvPhone,b.tdvName,b.note,b.photos]);
+  const fields = [b.retryKey,b.id,b.program,b.dealerCode,b.tdvPhone,b.tdvName,b.note,b.photos];
+  if (b.repCode) fields.push(b.repCode,b.region,b.kind,b.brand);
+  const payload = JSON.stringify(fields);
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,payload,Utilities.Charset.UTF_8));
 }
 
@@ -253,11 +280,12 @@ function submitReport(sheet,b,d) {
       const file = folders.get(months[i]).folder.createFile(blob);
       files.push(file);
       const p = b.photos[i];
-      return {receipt,fingerprint:i===0 ? fingerprint : undefined,waitedMs:p.location.waitedMs,thumb:previewJpeg(p.thumb),id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:[p.location.latitude.toFixed(5),p.location.longitude.toFixed(5)].join(', '),accuracy:p.location.accuracy,fixTime:p.location.timestamp,month:months[i],capturedAt:String(p.capturedAt||'').slice(0,40)};
+      return {receipt,fingerprint:i===0 ? fingerprint : undefined,waitedMs:p.location.waitedMs,preview:savePreview(p.thumb,file.getId(),files),id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:[p.location.latitude.toFixed(5),p.location.longitude.toFixed(5)].join(', '),accuracy:p.location.accuracy,fixTime:p.location.timestamp,month:months[i],capturedAt:String(p.capturedAt||'').slice(0,40)};
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
       ThangChup:safe([...new Set(months)].sort().map(m => m.slice(5)+'/'+m.slice(0,4)).join(' · ')),
+      Region:safe(d.region),Rep:safe(d.repCode),Kind:safe(b.kind),Brand:safe(b.brand),Reviewer:'',Reviewed:'',
       MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(gpsReview(b.photos)+String(b.note||'')),
@@ -323,7 +351,7 @@ function previewJpeg(data) {
 
 function readPreviews(raw) {
   try {
-    return JSON.parse(raw).slice(0,3).map(p => previewJpeg(p.thumb));
+    return JSON.parse(raw).slice(0,3).map(loadPreview);
   } catch (_) { return []; }
 }
 
@@ -351,17 +379,17 @@ function publicHistory(sheet, dealerCode, phone, offset) {
       (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
     .sort((a,b) => b.r[c.ThoiGianGui].localeCompare(a.r[c.ThoiGianGui]) || b.n-a.n);
   const page = rows.slice(start,all ? start+100 : rows.length);
-  const firstRows = page.slice(0,16).map(x => x.n);
+  const firstRows = page.slice(0,4).map(x => x.n);
   const lo = Math.min(...firstRows);
   const hi = Math.max(...firstRows);
   const inline = firstRows.length && hi-lo < 80
     ? sheet.getRange(lo,c.LinkAnhJSON+1,hi-lo+1,1).getValues() : [];
   let budget = 120000;
   const items = page.map(({r,n}) => {
-    const thumbs = budget > 0 && inline[n-lo] ? readPreviews(inline[n-lo][0]) : undefined;
+    const thumbs = budget > 0 && firstRows.includes(n) && inline[n-lo] ? readPreviews(inline[n-lo][0]) : undefined;
     if (thumbs) budget -= thumbs.join('').length;
     return {
-      thumbs,submittedAt:r[c.ThoiGianGui],period:r[c.Dot],
+      thumbs:thumbs && thumbs.some(Boolean) ? thumbs : undefined,reviewNote:r[c.PhanHoiDuyet],submittedAt:r[c.ThoiGianGui],period:r[c.Dot],
       id:r[c.MaPhieu],dealerCode:r[c.MaDaiLy],dealerName:r[c.TenDaiLy],
       program:r[c.ChuongTrinh],status:r[c.TrangThai],photoCount:Number(r[c.SoAnh]) || 0,
       months:(r[c.ThangChup] || '').split(' · ').filter(m => /^(0[1-9]|1[0-2])\/\d{4}$/.test(m))
@@ -396,4 +424,166 @@ function publicPhoto(sheet, b) {
     }
   }
   return missing();
+}
+
+const REGIONS = ['Hồ Chí Minh 1','Hồ Chí Minh 2','Miền Tây','Miền Trung','Nam Miền Trung Tây Nguyên'];
+const TRADE = 'Trade Marketing';
+const TYPES = ['Kệ trưng bày','Standee','Hanger','Decal','Khác'];
+const BRANDS = ['BioAmicus','Ferrolip','Biolizin','Nebiolina','Hymega'];
+
+// Run only from the signed-in editor. No HTTP action provisions or returns credentials.
+function configureManagement() {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('ADMIN_FILE')) {
+    const book = SpreadsheetApp.create('POSM - Mã quản trị riêng tư');
+    const file = DriveApp.getFileById(book.getId());
+    if (file.getSharingAccess() !== DriveApp.Access.PRIVATE || file.getEditors().length || file.getViewers().length) throw Error('Quyền tệp');
+    const tab = book.getSheets()[0];
+    tab.setName('Quyen');
+    tab.getRange('A1:B7').setNumberFormat('@').setValues([['Phạm vi','Mã đăng nhập'], ...REGIONS.concat(TRADE).map(r => [r,Utilities.getUuid().replace(/-/g,'')])]);
+    tab.setFrozenRows(1);
+    tab.setColumnWidths(1,2,315);
+    tab.getRange('A1:B1').setBackground('#94151b').setFontColor('white').setFontWeight('bold');
+    tab.getRange('B2:B7').setFontFamily('Roboto Mono');
+    tab.getRange('A9:B9').merge().setValue('Chỉ gửi mã tương ứng cho từng quản lý. Đổi mã ở cột B để thu hồi phiên cũ.');
+    SpreadsheetApp.flush();
+    props.setProperty('ADMIN_FILE',book.getId());
+  }
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName('NghiemThu');
+  const c = reportColumns(sheet);
+  const refs = sheet.getRange(2,c.LinkAnhJSON+1,Math.max(1,sheet.getLastRow()-1),1).getValues();
+  refs.forEach(([raw],i) => {
+    if (!raw) return;
+    const list = JSON.parse(raw);
+    if (!list.some(p => 'thumb' in p)) return;
+    for (const p of list) {
+      if (previewJpeg(p.thumb)) p.preview = savePreview(p.thumb,p.id,[]);
+      delete p.thumb;
+    }
+    const cell = sheet.getRange(i+2,c.LinkAnhJSON+1);
+    if (cell.getValue()===raw) cell.setValue(JSON.stringify(list));
+  });
+  SpreadsheetApp.flush();
+}
+
+// Verify role boundaries without writing any production review.
+function checkManagement() {
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName('NghiemThu');
+  const accounts = adminKeys();
+  if (accounts.length!==6) throw Error('Accounts');
+  for (const [role,code] of accounts) {
+    const call = b=>JSON.parse(management(sheet,b).getContent());
+    const session = call({action:'login',code});
+    if (!session.ok || session.role!==role) throw Error('Login');
+    const token = session.token;
+    const result = call({action:'adminRows',token});
+    if (!result.ok || result.items.some(row=>role!==TRADE && row.region!==role)) throw Error('Scope');
+    call({action:'logout',token});
+    if (call({action:'adminRows',token}).ok) throw Error('Logout');
+    console.log(role+' · '+result.items.length);
+  }
+}
+
+function savePreview(data,id,files) {
+  if (!previewJpeg(data)) return '';
+  const root = DriveApp.getFolderById(PHOTO_FOLDER);
+  const dir = privateChild(root,'_POSM previews');
+  const image = dir.createFile(Utilities.newBlob(Utilities.base64Decode(data),'image/jpeg',id+'.thumb.jpg'));
+  files.push(image);
+  CacheService.getScriptCache().put('preview:'+image.getId(),data,21600);
+  return image.getId();
+}
+
+function loadPreview(p) {
+  if (!p.preview) return previewJpeg(p.thumb);
+  const cache = CacheService.getScriptCache(), key = 'preview:'+p.preview;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  try {
+    const f = DriveApp.getFileById(p.preview);
+    if (f.isTrashed() || f.getName()!==p.id+'.thumb.jpg' || f.getSize()>6000) return '';
+    const folder = f.getParents().next();
+    if (folder.isTrashed() || folder.getParents().next().getId()!==PHOTO_FOLDER) return '';
+    const src = previewJpeg(Utilities.base64Encode(f.getBlob().getBytes()));
+    if (src) cache.put(key,src,21600);
+    return src;
+  } catch (_) { return ''; }
+}
+
+function adminKeys() {
+  const id = PropertiesService.getScriptProperties().getProperty('ADMIN_FILE');
+  return SpreadsheetApp.openById(id).getSheetByName('Quyen').getRange('A2:B7').getDisplayValues()
+    .filter(([role,key]) => REGIONS.concat(TRADE).includes(role) && /^[a-zA-Z0-9_-]{20,100}$/.test(key));
+}
+
+function sessionHash(value) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,value,Utilities.Charset.UTF_8));
+}
+
+function management(sheet,b) {
+  const cache = CacheService.getScriptCache();
+  const denied = () => reply({ok:false,error:'Mã không hợp lệ hoặc phiên đã hết hạn.',expired:true});
+  if (b.action==='login') {
+    const bucket = 'login:'+Math.floor(Date.now()/60000);
+    const count = Number(cache.get(bucket)||0);
+    if (count>=35) return reply({ok:false,error:'Thử lại sau một phút.'});
+    cache.put(bucket,String(count+1),90);
+    if (typeof b.code!=='string' || b.code.length<20 || b.code.length>100) return denied();
+    const match = adminKeys().filter(([,key]) => b.code===key);
+    if (match.length!==1) return denied();
+    const role = match[0][0], token = Utilities.getUuid()+Utilities.getUuid();
+    cache.put('session:'+sessionHash(token),JSON.stringify([role,sessionHash(b.code)]),14400);
+    return reply({ok:true,role,token});
+  }
+  if (typeof b.token!=='string' || b.token.length!==72) return denied();
+  const key = 'session:'+sessionHash(b.token);
+  if (b.action==='logout') { cache.remove(key); return reply({ok:true}); }
+  const [role,hash] = JSON.parse(cache.get(key)||'[]');
+  if (!role || !adminKeys().some(([r,k])=>r===role && hash===sessionHash(k))) return denied();
+  if (b.action==='adminRows') return tracking(sheet,role);
+  if (b.action!=='review' || typeof b.id!=='string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id)) return denied();
+  const reason = String(b.reason||'').trim().slice(0,500);
+  const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
+  if (!status) return reply({ok:false,error:'Chọn hoặc nhập lý do từ chối.'});
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const c = reportColumns(sheet);
+    const cells = sheet.getRange(1,c.MaPhieu+1,sheet.getLastRow(),1).createTextFinder(b.id).matchEntireCell(true).matchCase(true).findAll();
+    if (cells.length!==1) return denied();
+    const n = cells[0].getRow();
+    const r = sheet.getRange(n,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+    if (r[c.MaPhieu]!==b.id || (role!==TRADE && r[c.Region]!==role)) return reply({ok:false,error:'Ngoài phạm vi duyệt.'});
+    if (r[c.TrangThai]!==b.expected || r[c.PhanHoiDuyet]!==b.previous) return reply({ok:false,error:'Phiếu vừa thay đổi. Tải lại trước khi duyệt.'});
+    const note = status==='Đã duyệt' ? '' : reason;
+    sheet.getRange(n,c.PhanHoiDuyet+1).setValue(note ? "'"+note : '');
+    sheet.getRange(n,c.Reviewer+1).setValue(role);
+    sheet.getRange(n,c.Reviewed+1).setValue(new Date().toISOString());
+    sheet.getRange(n,c.TrangThai+1).setValue(status);
+    SpreadsheetApp.flush();
+    return reply({ok:true,status,reviewNote:note});
+  } finally { lock.releaseLock(); }
+}
+
+function tracking(sheet,role) {
+  const c = reportColumns(sheet);
+  const items = [];
+  for (const r of sheet.getDataRange().getDisplayValues().slice(1)) {
+    if (!r[c.MaPhieu] || (role && role!==TRADE && role!==r[c.Region])) continue;
+    items.push({id:r[c.MaPhieu],dealerCode:r[c.MaDaiLy],dealerName:r[c.TenDaiLy],
+      program:r[c.ChuongTrinh],status:r[c.TrangThai],submittedAt:r[c.ThoiGianGui],
+      region:r[c.Region],repCode:r[c.Rep],kind:r[c.Kind],brand:r[c.Brand],
+      photoCount:Number(r[c.SoAnh]),reviewNote:r[c.PhanHoiDuyet],
+      warning:role && r[c.GhiChu].startsWith('⚠ GPS') ? r[c.GhiChu].split('bảng hiệu.')[0]+'bảng hiệu.' : ''});
+  }
+  items.reverse().sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+  if (role) return reply({ok:true,role,items});
+  const seen = new Set();
+  const latest = items.filter(item=>{
+    const k=JSON.stringify([item.dealerCode,item.program]);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return reply({ok:true,items:latest});
 }
