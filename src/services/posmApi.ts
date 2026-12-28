@@ -5,7 +5,7 @@ import {
   saveLocalSubmission,
   savePhotoDataUrl,
 } from './localStorageDb';
-import { generateSubmissionId, sanitizePhone } from '../utils/format';
+import { generateSubmissionId, normalizeLookupPhone, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
@@ -89,16 +89,22 @@ export async function fetchReportPhoto(id: string, index: number, signal: AbortS
 
 type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {
   months: string[];
+  submittedAt?: string;
+  period?: string;
 };
 
 export async function fetchPublicHistory(dealerCode?: string, signal?: AbortSignal): Promise<PosmSubmission[]> {
   const result = await request({ action: 'publicHistory', dealerCode }, signal);
+  return readPublicRows(result);
+}
+
+function readPublicRows(result: { items: PublicRow[] }): PosmSubmission[] {
   if (!Array.isArray(result.items)) throw new Error('Không tải được lịch sử chung.');
   return result.items.map((row: PublicRow) => ({
     id: row.id, dealerCode: row.dealerCode, dealerName: row.dealerName,
     program: row.program, photoCount: row.photoCount, status: row.status,
-    publicMonths: row.months, period: row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng',
-    photos: [], note: '', tdvPhone: '', tdvName: '', submittedAt: '',
+    publicMonths: row.months, period: row.period || (row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng'),
+    photos: [], note: '', tdvPhone: '', tdvName: '', submittedAt: row.submittedAt || '',
     dealerProvince: '', dealerDistrict: '', dealerAddress: '',
   }));
 }
@@ -132,7 +138,8 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
 }
 
 export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmission[]> {
-  const cleanPhone = sanitizePhone(phone);
+  const cleanPhone = normalizeLookupPhone(phone);
+  if (!cleanPhone) throw new Error('Nhập đầy đủ số điện thoại TDV.');
   const localMatches = getLocalSubmissions().filter(
     (s) => sanitizePhone(s.tdvPhone) === cleanPhone
   );
@@ -145,7 +152,16 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  return refreshStatuses(localMatches);
+  const [result, local] = await Promise.all([
+    request({ action: 'lookupByPhone', phone: cleanPhone }),
+    refreshStatuses(localMatches).catch(() => localMatches),
+  ]);
+  const own = new Map(local.map(item => [item.id, item]));
+  return readPublicRows(result).map(row => {
+    const item = own.get(row.id);
+    if (!item) return row;
+    return { ...item, status: row.status, period: row.period, publicMonths: row.publicMonths };
+  });
 }
 
 export async function submitPosmReport(payload: SubmitPosmPayload): Promise<PosmSubmission> {

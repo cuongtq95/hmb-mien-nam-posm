@@ -71,6 +71,11 @@ export function sanitizePhone(value: string): string {
   return value.replace(/\D/g, '');
 }
 
+export function normalizeLookupPhone(value: string): string {
+  const digits = value.replace(/[\s().-]/g, '').replace(/^\+?84(?=[35789]\d{8}$)/, '0');
+  return /^0[35789]\d{8}$/.test(digits) ? digits : '';
+}
+
 export function isValidVietnamPhone(value: string): boolean {
   const digits = sanitizePhone(value);
   return /^0[35789]\d{8}$/.test(digits);

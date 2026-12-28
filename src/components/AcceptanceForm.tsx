@@ -277,7 +277,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         Bật vị trí chính xác để chụp (sai số tối đa 50 m). Khi chụp, tọa độ được gửi đến Google Maps để ước tính địa chỉ in trên ảnh.
       </p>
       <p className="text-sm text-[#92400E] bg-amber-50 rounded-xl p-3">
-        <strong>Ảnh sẽ được công khai khi gửi.</strong> Ai cũng có thể xem ảnh, kể cả tên, số điện thoại TDV, vị trí, địa chỉ và ghi chú in trên ảnh.
+        <strong>Ảnh sẽ được công khai khi gửi.</strong> Ai cũng có thể tra cứu bằng SĐT TDV và xem ảnh, kể cả tên, số điện thoại TDV, vị trí, địa chỉ và ghi chú in trên ảnh.
       </p>
       {/* Primary Action CTA */}
       <div className="space-y-2 pt-1">

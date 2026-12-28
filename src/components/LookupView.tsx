@@ -19,7 +19,7 @@ import {
   formatDateTimeVN,
   formatDateVN,
   normalizeText,
-  sanitizePhone,
+  normalizeLookupPhone,
 } from '../utils/format';
 
 function captureMonth(date: Date) {
@@ -145,8 +145,11 @@ export const LookupView: React.FC<LookupViewProps> = ({
   };
 
   const fetchPhoneHistory = async (rawPhone: string) => {
-    const clean = sanitizePhone(rawPhone);
-    if (clean.length < 9) {
+    if (isLoadingPhone) return;
+    const clean = normalizeLookupPhone(rawPhone);
+    setSearchedPhone(null);
+    setPhoneResults([]);
+    if (!clean) {
       setPhoneError('Vui lòng nhập số điện thoại TDV hợp lệ để tra cứu.');
       return;
     }
@@ -324,7 +327,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
       {!demoMode && (
         <p className="text-sm text-[#6B5E5E]">
           {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt chỉ hiện trên trình duyệt đã gửi.'
-            : 'Tra cứu theo số điện thoại chỉ áp dụng cho phiếu gửi từ trình duyệt này. Để xem mọi phiếu, chọn Lịch sử.'}
+            : 'Nhập đầy đủ SĐT TDV để tìm phiếu từ mọi thiết bị. Chọn đại lý trong kết quả để xem ảnh.'}
         </p>
       )}
 
@@ -596,9 +599,15 @@ export const LookupView: React.FC<LookupViewProps> = ({
               <input
                 id="lookup-phone-input"
                 type="tel"
-                inputMode="numeric"
+                inputMode="tel"
+                disabled={isLoadingPhone}
                 value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
+                onChange={(e) => {
+                  setPhoneInput(e.target.value);
+                  setPhoneError(null);
+                  setSearchedPhone(null);
+                  setPhoneResults([]);
+                }}
                 placeholder="Nhập SĐT TDV"
                 className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 tabular-nums"
               />
@@ -615,7 +624,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                 ) : (
                   <Search className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{searchedPhone ? 'Cập nhật' : 'Tra cứu'}</span>
+                <span>{isLoadingPhone ? 'Đang tra cứu…' : searchedPhone ? 'Cập nhật' : 'Tra cứu'}</span>
               </button>
             </div>
             {demoMode && !searchedPhone && (
@@ -825,7 +834,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                         <span className="font-semibold tabular-nums">
                                           {dealerEntry.dealerCode}
                                         </span>{' '}
-                                        · {dealerEntry.dealerProvince} · {dealerEntry.dealerDistrict}
+                                        {[dealerEntry.dealerProvince, dealerEntry.dealerDistrict].filter(Boolean).map(part => ' · ' + part)}
                                       </p>
                                       <p className="text-xs text-[#6B5E5E] tabular-nums">
                                         {dealerEntry.submissions.length} phiếu · Gần nhất{' '}
@@ -862,7 +871,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                             >
                                               <div className="space-y-0.5 min-w-0">
                                                 <p className="text-sm font-medium text-[#2A2222] tabular-nums">
-                                                  {formatDateTimeVN(sub.submittedAt)}
+                                                  {formatDateTimeVN(sub.submittedAt)} · {sub.photoCount} ảnh
                                                 </p>
                                                 {sub.program && <p className="text-xs font-semibold text-[#C8161D]">{sub.program}</p>}
                                                 {sub.note && (

@@ -50,6 +50,11 @@ function doPost(e) {
     if (b.action === 'photoAddress') return photoAddress(b);
     const sheet = db.getSheetByName('NghiemThu');
     if (b.action === 'publicPhoto') return publicPhoto(sheet, b);
+    if (b.action === 'lookupByPhone') {
+      const phone = lookupPhone(b.phone);
+      if (!phone) return reply({ok:false,error:'Nhập đầy đủ số điện thoại TDV.'});
+      return publicHistory(sheet, '', phone);
+    }
     if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode);
     if (b.action === 'dealers' || b.action === 'submit') {
       const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
@@ -169,14 +174,22 @@ function submitReport(sheet,b,d) {
   }
 }
 
-function publicHistory(sheet, dealerCode) {
+function lookupPhone(value) {
+  if (typeof value !== 'string') return '';
+  const digits = value.replace(/[\s().-]/g,'').replace(/^\+?84(?=[35789]\d{8}$)/,'0');
+  return /^0[35789]\d{8}$/.test(digits) ? digits : '';
+}
+
+function publicHistory(sheet, dealerCode, phone) {
   const c = reportColumns(sheet);
   const code = String(dealerCode || '').trim().toUpperCase();
   const rows = sheet.getDataRange().getDisplayValues().slice(1);
   // Explicit public fields only. Never include receipt, links, contact details or notes.
-  const items = rows.filter(r => r[c.MaPhieu] && (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
+  const items = rows.filter(r => r[c.MaPhieu] &&
+      (!phone || lookupPhone(r[c.SoDienThoai]) === phone) && (!code || r[c.MaDaiLy].trim().toUpperCase() === code))
     .sort((a,b) => b[c.ThoiGianGui].localeCompare(a[c.ThoiGianGui]))
     .map(r => ({
+      ...(phone ? {submittedAt:r[c.ThoiGianGui], period:r[c.Dot]} : {}),
       id: r[c.MaPhieu], dealerCode: r[c.MaDaiLy], dealerName: r[c.TenDaiLy],
       program: r[c.ChuongTrinh], status: r[c.TrangThai], photoCount: Number(r[c.SoAnh]) || 0,
       months: (r[c.ThangChup] || '').split(' · ').filter(m => /^(0[1-9]|1[0-2])\/\d{4}$/.test(m))
