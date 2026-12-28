@@ -5,7 +5,8 @@ function setupPOSM() {
   const db = SpreadsheetApp.openById(SHEET_ID);
   if (DriveApp.getFolderById(PHOTO_FOLDER).getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Kiểm tra quyền riêng tư thư mục');
   db.getSheetByName('DaiLy').getRange('A2:A').setNumberFormat('@');
-  db.getSheetByName('NghiemThu').getRange('I2:I').setNumberFormat('@');
+  const sheet = db.getSheetByName('NghiemThu');
+  sheet.getRange(2, reportColumns(sheet).SoDienThoai+1, sheet.getMaxRows()-1, 1).setNumberFormat('@');
 }
 
 function reply(data) {
@@ -35,14 +36,14 @@ function doPost(e) {
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
     const wanted = new Map(b.receipts.map(r => [r.id,r.receipt]));
-    const offset = hasFolderColumn(sheet) ? 1 : 0;
+    const columns = reportColumns(sheet);
     const statuses = [];
     for (const row of sheet.getDataRange().getValues().slice(1)) {
-      const receipt = wanted.get(row[0]);
+      const receipt = wanted.get(row[columns.MaPhieu]);
       if (typeof receipt !== 'string' || receipt.length < 24) continue;
-      const first = JSON.parse(row[14 + offset] || '[]')[0];
+      const first = JSON.parse(row[columns.LinkAnhJSON] || '[]')[0];
       if (first && (first.receipt || first.id) === receipt) {
-        statuses.push({id:row[0],status:row[10 + offset],reviewNote:row[11 + offset]});
+        statuses.push({id:row[columns.MaPhieu],status:row[columns.TrangThai],reviewNote:row[columns.PhanHoiDuyet]});
       }
     }
     return reply({ok:true,statuses});
@@ -61,11 +62,17 @@ function privateChild(parent, name) {
   return child;
 }
 
-function hasFolderColumn(sheet) {
-  const headers = sheet.getRange('K1:L1').getDisplayValues()[0];
-  if (headers[0] === 'Thư mục ảnh' || headers[1] === 'TrangThai') return true;
-  if (headers[0] === 'TrangThai') return false;
-  throw Error('Kiểm tra cấu trúc bảng NghiemThu');
+function reportColumns(sheet) {
+  const keys = ['MaPhieu','Dot','MaDaiLy','TenDaiLy','TinhThanh','QuanHuyen','DiaChi','HoTenTDV','SoDienThoai','GhiChu','ThuMucAnh','TrangThai','PhanHoiDuyet','ThoiGianGui','SoAnh','LinkAnhJSON','ChuongTrinh'];
+  const labels = ['Mã phiếu','Đợt','Mã đại lý','Tên đại lý','Tỉnh thành','Quận huyện','Địa chỉ','Họ tên TDV','Số điện thoại','Ghi chú','Thư mục ảnh','Trạng thái','Phản hồi duyệt','Thời gian gửi','Số ảnh','LinkAnhJSON','Chương trình'];
+  const headers = sheet.getRange(1,1,1,keys.length).getDisplayValues()[0];
+  const columns = {};
+  keys.forEach((key,i) => {
+    const index = headers.findIndex(h => h.trim() === key || h.trim() === labels[i]);
+    if (index < 0) throw Error('Thiếu cột ' + labels[i]);
+    columns[key] = index;
+  });
+  return columns;
 }
 
 function submitReport(sheet,b,d) {
@@ -83,7 +90,8 @@ function submitReport(sheet,b,d) {
   lock.waitLock(20000);
   const files = [];
   try {
-    if (sheet.getRange('A:A').createTextFinder(b.id).matchEntireCell(true).findNext()) return reply({ok:false,error:'Mã phiếu đã tồn tại.'});
+    const columns = reportColumns(sheet);
+    if (sheet.getRange(1, columns.MaPhieu+1, sheet.getLastRow(), 1).createTextFinder(b.id).matchEntireCell(true).findNext()) return reply({ok:false,error:'Mã phiếu đã tồn tại.'});
     const cache = CacheService.getScriptCache();
     const bucket = 'submit:' + Math.floor(Date.now()/60000);
     const count = Number(cache.get(bucket) || 0);
@@ -101,10 +109,17 @@ function submitReport(sheet,b,d) {
       return {receipt,id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:String(p.gps||'').slice(0,80),capturedAt:String(p.capturedAt||'').slice(0,40)};
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
-    const links = hasFolderColumn(sheet)
-      ? ['=HYPERLINK("https://drive.google.com/drive/folders/'+dealerFolder.getId()+'";"Xem ảnh")'] : [];
-    sheet.appendRow([b.id,...[b.period,d.code,d.name,d.province,d.district,d.address,b.tdvName,b.tdvPhone,b.note].map(safe),
-      ...links,'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos),safe(b.program)]);
+    const values = {
+      MaPhieu:b.id, Dot:safe(b.period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
+      TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
+      HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(b.note),
+      ThuMucAnh:'=HYPERLINK("https://drive.google.com/drive/folders/'+dealerFolder.getId()+'";"Xem ảnh")',
+      TrangThai:'Chờ duyệt', PhanHoiDuyet:'', ThoiGianGui:new Date().toISOString(),
+      SoAnh:photos.length, LinkAnhJSON:JSON.stringify(photos), ChuongTrinh:safe(b.program)
+    };
+    const row = [];
+    Object.keys(columns).forEach(key => { row[columns[key]] = values[key]; });
+    sheet.appendRow(row);
     return reply({ok:true,id:b.id,receipt,photoCount:photos.length});
   } catch (err) {
     files.forEach(file => file.setTrashed(true));

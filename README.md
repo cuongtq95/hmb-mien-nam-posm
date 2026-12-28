@@ -42,11 +42,11 @@ Tra cứu lọc lịch sử trên trình duyệt hiện tại và dùng mã xác
 1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
    - ChuongTrinh — TenChuongTrinh, HuongDan. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
    - DaiLy — MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
-   - NghiemThu — MaPhieu, Dot, MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, DiaChi, HoTenTDV, SoDienThoai, GhiChu, Thư mục ảnh, TrangThai, PhanHoiDuyet, ThoiGianGui, SoAnh, LinkAnhJSON, ChuongTrinh
+   - NghiemThu — Chương trình, Mã đại lý, Tên đại lý, Số ảnh, Thư mục ảnh, Trạng thái, Phản hồi duyệt, Ghi chú, Họ tên TDV, Số điện thoại, Thời gian gửi, Đợt, Mã phiếu, Tỉnh thành, Quận huyện, Địa chỉ, LinkAnhJSON
 2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại.
 3. Triển khai ứng dụng web chạy dưới tài khoản chủ, cho phép bất kỳ ai gọi API. Không chia sẻ trực tiếp bảng hoặc thư mục cho người dùng web.
 4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Chạy npm run build và phát hành dist.
-5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Trong NghiemThu, bấm **Xem ảnh** ở cột K để mở thư mục theo chương trình và đại lý. Nếu có nhiều lần gửi, đối chiếu mã phiếu cột A với phần đầu tên ảnh. Chọn trạng thái ở cột L và nhập phản hồi ở cột M. Liên kết chỉ mở được với tài khoản có quyền xem thư mục.
+5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Trong NghiemThu, bấm **Xem ảnh** ở cột E để mở thư mục theo chương trình và đại lý. Nếu có nhiều lần gửi, đối chiếu mã phiếu cột M với phần đầu tên ảnh. Chọn trạng thái ở cột F và nhập phản hồi ở cột G. Liên kết chỉ mở được với tài khoản có quyền xem thư mục.
 
 ## Triển khai lên tên miền riêng
 
