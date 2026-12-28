@@ -17,9 +17,25 @@ import {
   STATUS_DISPLAY_ORDER,
   STATUS_STYLES,
   formatDateTimeVN,
+  formatDateVN,
   normalizeText,
   sanitizePhone,
 } from '../utils/format';
+
+function captureMonth(date: Date) {
+  const [, month, year] = formatDateVN(date).split('/');
+  return year + '-' + month;
+}
+
+function photoMonths(item: PosmSubmission) {
+  const months = new Set<string>();
+  for (const photo of item.photos ?? []) {
+    if (!photo.capturedAt) continue;
+    const date = new Date(photo.capturedAt);
+    if (Number.isFinite(date.getTime())) months.add(captureMonth(date));
+  }
+  return months;
+}
 
 interface LookupViewProps {
   programs: string[];
@@ -85,9 +101,27 @@ export const LookupView: React.FC<LookupViewProps> = ({
     return Array.from(names);
   }, [programs, dealerResults, phoneResults, program]);
 
+  const [month, setMonth] = useState('');
+  const monthOptions = useMemo(() => {
+    const [year, current] = captureMonth(new Date()).split('-').map(Number);
+    const months = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      months.add(captureMonth(new Date(Date.UTC(year, current - 1 - i, 1))));
+    }
+    for (const item of [...dealerResults, ...phoneResults]) {
+      photoMonths(item).forEach(value => months.add(value));
+    }
+    if (month) months.add(month);
+    return [...months].sort().reverse();
+  }, [dealerResults, phoneResults, month]);
+
+  const matchesFilters = React.useCallback((item: PosmSubmission) =>
+    (!program || item.program === program) && (!month || photoMonths(item).has(month)),
+    [program, month]
+  );
   const filteredDealerResults = useMemo(
-    () => program ? dealerResults.filter(item => item.program === program) : dealerResults,
-    [dealerResults, program]
+    () => dealerResults.filter(matchesFilters),
+    [dealerResults, matchesFilters]
   );
 
   // Phone dashboard filters
@@ -182,7 +216,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   const phonePeriodAndQueryFiltered = useMemo(() => {
     const q = normalizeText(resultQuery);
     return phoneResults.filter((sub) => {
-      if (program && sub.program !== program) return false;
+      if (!matchesFilters(sub)) return false;
       if (selectedPeriod !== 'ALL' && sub.period !== selectedPeriod) return false;
       if (!q) return true;
       const hay = normalizeText(
@@ -190,7 +224,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
       );
       return hay.includes(q);
     });
-  }, [phoneResults, program, selectedPeriod, resultQuery]);
+  }, [phoneResults, matchesFilters, selectedPeriod, resultQuery]);
 
   // Group into Period -> Dealer items to determine latest submission per dealer-period
   const phoneGroupedBeforeStatus = useMemo<DealerPeriodGroup[]>(() => {
@@ -325,23 +359,46 @@ export const LookupView: React.FC<LookupViewProps> = ({
         </button>
       </div>
 
-      <div className="rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
-        <label htmlFor="lookup-program" className="mb-2 block text-sm font-bold">
-          Chương trình
-        </label>
-        <select
-          id="lookup-program"
-          className="w-full min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-2 text-base focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/20"
-          value={program}
-          onChange={event => {
-            setProgram(event.target.value);
-            setSelectedStatusFilter(null);
-            setExpandedKeys({});
-          }}
-        >
-          <option value="">Tất cả chương trình</option>
-          {programOptions.map(name => <option key={name} value={name}>{name}</option>)}
-        </select>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
+        <div className="min-w-0">
+          <label htmlFor="lookup-program" className="mb-2 block text-sm font-bold">
+            Chương trình
+          </label>
+          <select
+            id="lookup-program"
+            className="w-full min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-2 text-base focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/20"
+            value={program}
+            onChange={event => {
+              setProgram(event.target.value);
+              setSelectedStatusFilter(null);
+              setExpandedKeys({});
+            }}
+          >
+            <option value="">Tất cả chương trình</option>
+            {programOptions.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="lookup-month" className="mb-2 block text-sm font-bold">
+            Tháng chụp
+          </label>
+          <select
+            id="lookup-month"
+            className="w-full min-h-11 rounded-xl border border-[#DFD5D5] bg-white px-2 text-base focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/20"
+            value={month}
+            onChange={event => {
+              setMonth(event.target.value);
+              setSelectedPeriod('ALL');
+              setSelectedStatusFilter(null);
+              setExpandedKeys({});
+            }}
+          >
+            <option value="">Tất cả tháng</option>
+            {monthOptions.map(key => (
+              <option key={key} value={key}>{key.slice(5)}/{key.slice(0, 4)}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* MODE 1: BY DEALER */}
@@ -425,7 +482,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
               ) : dealerGroupedByPeriod.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-[#EAE0E0] p-8 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#3A3030]">
-                    {program ? 'Đại lý chưa có phiếu trong chương trình đã chọn.' : 'Chưa có phiếu nghiệm thu nào cho đại lý này.'}
+                    {program || month ? 'Không có phiếu phù hợp với bộ lọc đã chọn.' : 'Chưa có phiếu nghiệm thu nào cho đại lý này.'}
                   </p>
                   <p className="text-xs text-[#7A6B6B]">
                     Bấm nút bên dưới để mở camera chụp ảnh nghiệm thu ngay.

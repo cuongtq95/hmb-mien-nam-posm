@@ -92,13 +92,15 @@ function privateChild(parent, name) {
 function reportColumns(sheet) {
   const keys = ['MaPhieu','Dot','MaDaiLy','TenDaiLy','TinhThanh','QuanHuyen','DiaChi','HoTenTDV','SoDienThoai','GhiChu','ThuMucAnh','TrangThai','PhanHoiDuyet','ThoiGianGui','SoAnh','LinkAnhJSON','ChuongTrinh'];
   const labels = ['Mã phiếu','Đợt','Mã đại lý','Tên đại lý','Tỉnh thành','Quận huyện','Địa chỉ','Họ tên TDV','Số điện thoại','Ghi chú','Thư mục ảnh','Trạng thái','Phản hồi duyệt','Thời gian gửi','Số ảnh','LinkAnhJSON','Chương trình'];
-  const headers = sheet.getRange(1,1,1,keys.length).getDisplayValues()[0];
+  const headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
   const columns = {};
   keys.forEach((key,i) => {
     const index = headers.findIndex(h => h.trim() === key || h.trim() === labels[i]);
     if (index < 0) throw Error('Thiếu cột ' + labels[i]);
     columns[key] = index;
   });
+  const monthIndex = headers.findIndex(h => ['Tháng chụp','ThangChup'].includes(h.trim()));
+  if (monthIndex >= 0) columns.ThangChup = monthIndex;
   return columns;
 }
 
@@ -145,6 +147,7 @@ function submitReport(sheet,b,d) {
     });
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
+      ThangChup:safe([...new Set(months)].sort().map(m => m.slice(5)+'/'+m.slice(0,4)).join(' · ')),
       MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(b.note),
