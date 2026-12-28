@@ -1,6 +1,8 @@
 import { PosmSubmission, TdvProfile } from '../types/posm';
 
-const LOCAL_SUBMISSIONS_KEY = 'hmb_posm_local_submissions_v1';
+const LOCAL_SUBMISSIONS_KEY = import.meta.env.VITE_APPS_SCRIPT_URL?.trim()
+  ? 'hmb_posm_live_submissions_v1'
+  : 'hmb_posm_local_submissions_v1';
 const TDV_PROFILE_KEY = 'hmb_posm_tdv_profile_v1';
 const IDB_NAME = 'hmb_posm_media_db';
 const IDB_STORE = 'photos';

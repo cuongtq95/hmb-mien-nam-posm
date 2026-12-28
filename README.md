@@ -31,11 +31,18 @@ Mở trình duyệt tại `http://localhost:3010`.
 
 ## Kết nối Google Sheets & Google Drive
 
-1. Tạo một Google Sheet gồm 2 trang tính: `DaiLy` và `NghiemThu` (xem tên cột đầu dòng trong `apps-script/Code.gs`).
-2. Tạo một thư mục trên Google Drive để lưu ảnh POSM và lấy `Folder ID`.
-3. Mở **Tiện ích mở rộng → Apps Script**, dán nội dung `apps-script/Code.gs`, điền `DRIVE_FOLDER_ID` rồi triển khai dạng **Ứng dụng web** (quyền truy cập: Bất kỳ ai).
-4. Sao chép `.env.example` thành `.env` và dán URL Web App vào `VITE_APPS_SCRIPT_URL`.
-5. Chạy `npm run build` để tạo bản xuất tại thư mục `dist/`.
+Bản trực tuyến dùng mã nội bộ tại `CauHinh!B2`. Mỗi yêu cầu POST kiểm tra lại mã. Người có mã được tra cứu các phiếu và ảnh của toàn nhóm. Giữ bảng và thư mục riêng tư. Mã chỉ nằm trong bộ nhớ trang, tải lại để khóa. Lịch sử và ảnh đã gửi vẫn lưu trong trình duyệt trên máy, chỉ dùng thiết bị tin cậy.
+
+### Cài đặt cho môi trường mới
+
+1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
+   - DaiLy — MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi
+   - NghiemThu — MaPhieu, Dot, MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, DiaChi, HoTenTDV, SoDienThoai, GhiChu, TrangThai, PhanHoiDuyet, ThoiGianGui, SoAnh, LinkAnhJSON
+   - CauHinh — ThamSo, GiaTri, HuongDan. Đặt MaTruyCap ở A2.
+2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM một lần để tạo mã khi B2 trống. Đổi mã bằng chuỗi ngẫu nhiên ít nhất 16 ký tự ở B2.
+3. Triển khai ứng dụng web chạy dưới tài khoản chủ, cho phép bất kỳ ai gọi API. Không chia sẻ trực tiếp bảng hoặc thư mục cho người dùng web.
+4. Đặt VITE_APPS_SCRIPT_URL trong .env.local bằng URL /exec. Không đưa mã nội bộ vào biến VITE_ hoặc Git. Chạy npm run build và phát hành dist.
+5. Nhập đại lý từ dòng 2, dùng mã duy nhất và tên bắt buộc. Cập nhật trạng thái và phản hồi ở cột K và L của NghiemThu.
 
 ## Triển khai lên tên miền riêng
 

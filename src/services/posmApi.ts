@@ -9,6 +9,36 @@ import { generateSubmissionId, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
+let accessCode = '';
+
+async function request(payload: Record<string, unknown>) {
+  const response = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    credentials: 'omit',
+    body: JSON.stringify({ ...payload, accessCode }),
+  });
+  if (!response.ok) throw new Error(`Không kết nối được POSM (HTTP ${response.status}).`);
+  const result = await response.json();
+  if (result.ok !== true) throw new Error(result.error || 'Không xử lý được yêu cầu.');
+  return result;
+}
+
+export async function unlock(code: string): Promise<Dealer[]> {
+  accessCode = code.trim();
+  try {
+    return await fetchDealers();
+  } catch (err) {
+    accessCode = '';
+    throw err;
+  }
+}
+
+export async function getPrivatePhoto(id: string, photoId: string): Promise<string> {
+  const result = await request({ action: 'photo', id, photoId });
+  return result.dataUrl;
+}
+
 export function isDemoMode(): boolean {
   return APPS_SCRIPT_URL.length === 0;
 }
@@ -38,13 +68,7 @@ export async function fetchDealers(): Promise<Dealer[]> {
     return SAMPLE_DEALERS;
   }
 
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'dealers');
-  const response = await fetch(url.toString(), { method: 'GET' });
-  if (!response.ok) {
-    throw new Error(`Không tải được danh sách đại lý (HTTP ${response.status}).`);
-  }
-  const json = (await response.json()) as { ok?: boolean; dealers?: Dealer[]; error?: string };
+  const json = await request({ action: 'dealers' });
   if (json.ok === false || !Array.isArray(json.dealers)) {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
@@ -65,22 +89,11 @@ export async function lookupSubmissionsByDealer(dealerCode: string): Promise<Pos
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'lookupByDealer');
-  url.searchParams.set('dealerCode', normalizedCode);
-  const response = await fetch(url.toString(), { method: 'GET' });
-  if (!response.ok) {
-    throw new Error(`Không tra cứu được dữ liệu đại lý (HTTP ${response.status}).`);
-  }
-  const json = (await response.json()) as {
-    ok?: boolean;
-    submissions?: PosmSubmission[];
-    error?: string;
-  };
+  const json = await request({ action: 'lookupByDealer', dealerCode: normalizedCode });
   if (json.ok === false || !Array.isArray(json.submissions)) {
     throw new Error(json.error || 'Dữ liệu tra cứu đại lý không hợp lệ.');
   }
-  return mergeSubmissions(json.submissions, localMatches);
+  return json.submissions;
 }
 
 export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmission[]> {
@@ -97,22 +110,11 @@ export async function lookupSubmissionsByPhone(phone: string): Promise<PosmSubmi
     return mergeSubmissions(sampleMatches, localMatches);
   }
 
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'lookupByPhone');
-  url.searchParams.set('phone', cleanPhone);
-  const response = await fetch(url.toString(), { method: 'GET' });
-  if (!response.ok) {
-    throw new Error(`Không tra cứu được dữ liệu theo SĐT (HTTP ${response.status}).`);
-  }
-  const json = (await response.json()) as {
-    ok?: boolean;
-    submissions?: PosmSubmission[];
-    error?: string;
-  };
+  const json = await request({ action: 'lookupByPhone', phone: cleanPhone });
   if (json.ok === false || !Array.isArray(json.submissions)) {
     throw new Error(json.error || 'Dữ liệu tra cứu theo SĐT không hợp lệ.');
   }
-  return mergeSubmissions(json.submissions, localMatches);
+  return json.submissions;
 }
 
 export async function submitPosmReport(payload: SubmitPosmPayload): Promise<PosmSubmission> {
@@ -158,7 +160,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
 
   // Live Google Apps Script Web App submission
   // Using text/plain avoids CORS preflight issues with Google Apps Script Web Apps
-  const body = JSON.stringify({
+  const json = await request({
     action: 'submit',
     id,
     period: payload.period,
@@ -182,24 +184,8 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     })),
   });
 
-  const response = await fetch(APPS_SCRIPT_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body,
-  });
-
-  if (!response.ok) {
-    throw new Error(`Gửi phiếu thất bại (HTTP ${response.status}).`);
-  }
-
-  const json = (await response.json()) as {
-    ok?: boolean;
-    id?: string;
-    photoUrls?: string[];
-    error?: string;
-  };
-  if (json.ok === false) {
-    throw new Error(json.error || 'Google Apps Script từ chối lưu phiếu.');
+  if (json.id !== id || !Array.isArray(json.photoIds) || json.photoIds.length !== photoRefs.length) {
+    throw new Error('Chưa xác nhận đủ ảnh. Hãy tra cứu phiếu trước khi gửi lại.');
   }
 
   const submission: PosmSubmission = {
@@ -218,7 +204,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     photoCount: payload.photos.length,
     photos: photoRefs.map((ref, idx) => ({
       ...ref,
-      url: json.photoUrls?.[idx],
+      id: json.photoIds[idx],
     })),
     isLocalOnly: false,
   };

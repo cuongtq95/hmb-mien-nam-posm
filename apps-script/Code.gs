@@ -1,212 +1,92 @@
-/**
- * Google Apps Script Web App cho hệ thống Nghiệm thu POSM — HMB Miền Nam
- *
- * Cấu trúc Google Sheet cần tạo 2 trang tính (sheet):
- * 1) "DaiLy" với dòng tiêu đề (A1:F1):
- *    MaDaiLy | TenDaiLy | TinhThanh | QuanHuyen | KhuVuc | DiaChi
- *
- * 2) "NghiemThu" với dòng tiêu đề (A1:O1):
- *    MaPhieu | Dot | MaDaiLy | TenDaiLy | TinhThanh | QuanHuyen | DiaChi | HoTenTDV | SoDienThoai | GhiChu | TrangThai | PhanHoiDuyet | ThoiGianGui | SoAnh | LinkAnhJSON
- *
- * Cách triển khai:
- * 1. Mở Google Sheet -> Tiện ích mở rộng -> Apps Script.
- * 2. Dán toàn bộ mã này vào Code.gs, thay DRIVE_FOLDER_ID bằng ID thư mục Google Drive lưu ảnh POSM.
- * 3. Chọn Triển khai -> Lần triển khai mới -> Ứng dụng web:
- *    - Thực thi dưới tên: Tôi
- *    - Người có quyền truy cập: Bất kỳ ai
- * 4. Copy URL Web App (dạng https://script.google.com/macros/s/.../exec) và gán vào biến VITE_APPS_SCRIPT_URL trong file .env.
- */
+const SHEET_ID = 'YOUR_SPREADSHEET_ID';
+const PHOTO_FOLDER = 'YOUR_PRIVATE_FOLDER_ID';
 
-const SHEET_DEALERS = 'DaiLy';
-const SHEET_SUBMISSIONS = 'NghiemThu';
-const DRIVE_FOLDER_ID = 'THAY_BANG_ID_THU_MUC_GOOGLE_DRIVE';
-
-function jsonResponse(payload) {
-  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
-    ContentService.MimeType.JSON
-  );
+function setupPOSM() {
+  const db = SpreadsheetApp.openById(SHEET_ID);
+  const cell = db.getSheetByName('CauHinh').getRange('B2');
+  if (DriveApp.getFolderById(PHOTO_FOLDER).getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Kiểm tra quyền riêng tư thư mục');
+  if (cell.isBlank()) cell.setValue(Utilities.getUuid().replace(/-/g,'').slice(0,20));
+  db.getSheetByName('DaiLy').getRange('A2:A').setNumberFormat('@');
+  db.getSheetByName('NghiemThu').getRange('I2:I').setNumberFormat('@');
 }
 
-function sanitizePhone(phone) {
-  return String(phone || '').replace(/\D/g, '');
+function reply(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function getOrCreateSubFolder(parentFolder, name) {
-  const safeName = String(name || 'Khac').replace(/[\\/:*?"<>|]/g, '-').trim();
-  const it = parentFolder.getFoldersByName(safeName);
-  if (it.hasNext()) return it.next();
-  return parentFolder.createFolder(safeName);
-}
-
-function parsePhotosJson(raw) {
-  if (!raw) return [];
-  try {
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function readDealers() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_DEALERS);
-  if (!sheet) return [];
-  const rows = sheet.getDataRange().getValues();
-  if (rows.length <= 1) return [];
-
-  const dealers = [];
-  for (var i = 1; i < rows.length; i++) {
-    var r = rows[i];
-    var code = String(r[0] || '').trim();
-    var name = String(r[1] || '').trim();
-    if (!code || !name) continue;
-    dealers.push({
-      code: code,
-      name: name,
-      province: String(r[2] || '').trim(),
-      district: String(r[3] || '').trim(),
-      region: String(r[4] || '').trim(),
-      address: String(r[5] || '').trim(),
-    });
-  }
-  return dealers;
-}
-
-function readAllSubmissions() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SUBMISSIONS);
-  if (!sheet) return [];
-  const rows = sheet.getDataRange().getValues();
-  if (rows.length <= 1) return [];
-
-  const list = [];
-  for (var i = 1; i < rows.length; i++) {
-    var r = rows[i];
-    var id = String(r[0] || '').trim();
-    if (!id) continue;
-    var photos = parsePhotosJson(r[14]);
-    list.push({
-      id: id,
-      period: String(r[1] || '').trim(),
-      dealerCode: String(r[2] || '').trim(),
-      dealerName: String(r[3] || '').trim(),
-      dealerProvince: String(r[4] || '').trim(),
-      dealerDistrict: String(r[5] || '').trim(),
-      dealerAddress: String(r[6] || '').trim(),
-      tdvName: String(r[7] || '').trim(),
-      tdvPhone: sanitizePhone(r[8]),
-      note: String(r[9] || '').trim(),
-      status: String(r[10] || 'Chờ duyệt').trim(),
-      reviewNote: String(r[11] || '').trim() || undefined,
-      submittedAt: r[12] instanceof Date ? r[12].toISOString() : String(r[12] || ''),
-      photoCount: Number(r[13]) || photos.length,
-      photos: photos,
-    });
-  }
-  return list;
-}
-
-function doGet(e) {
-  try {
-    var action = (e && e.parameter && e.parameter.action) || '';
-
-    if (action === 'dealers') {
-      return jsonResponse({ ok: true, dealers: readDealers() });
-    }
-
-    if (action === 'lookupByDealer') {
-      var code = String((e.parameter && e.parameter.dealerCode) || '')
-        .trim()
-        .toUpperCase();
-      var all = readAllSubmissions().filter(function (s) {
-        return s.dealerCode.toUpperCase() === code;
-      });
-      return jsonResponse({ ok: true, submissions: all });
-    }
-
-    if (action === 'lookupByPhone') {
-      var phone = sanitizePhone(e.parameter && e.parameter.phone);
-      var byPhone = readAllSubmissions().filter(function (s) {
-        return sanitizePhone(s.tdvPhone) === phone;
-      });
-      return jsonResponse({ ok: true, submissions: byPhone });
-    }
-
-    return jsonResponse({ ok: false, error: 'Action không hợp lệ.' });
-  } catch (err) {
-    return jsonResponse({ ok: false, error: String(err) });
-  }
+function doGet() {
+  return reply({ok:false,error:'Cần mã truy cập.'});
 }
 
 function doPost(e) {
   try {
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (body.action !== 'submit') {
-      return jsonResponse({ ok: false, error: 'Action POST không hỗ trợ.' });
+    const b = JSON.parse(e.postData.contents);
+    const db = SpreadsheetApp.openById(SHEET_ID);
+    const key = db.getSheetByName('CauHinh').getRange('B2').getDisplayValue().trim();
+    if (key.length < 16 || b.accessCode !== key) {
+      return reply({ok:false,error:'Mã truy cập không hợp lệ.',auth:false});
     }
-
-    var rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
-    var periodFolder = getOrCreateSubFolder(rootFolder, body.period || 'MacDinh');
-    var dealerFolder = getOrCreateSubFolder(
-      periodFolder,
-      (body.dealerCode || 'DL') + ' - ' + (body.dealerName || '')
-    );
-
-    var photos = Array.isArray(body.photos) ? body.photos : [];
-    var savedPhotoMeta = [];
-    var photoUrls = [];
-
-    for (var i = 0; i < photos.length; i++) {
-      var photo = photos[i];
-      var base64Match = String(photo.dataUrl || '').match(/^data:(image\/\w+);base64,(.+)$/);
-      if (!base64Match) continue;
-
-      var mimeType = base64Match[1];
-      var bytes = Utilities.base64Decode(base64Match[2]);
-      var fileName = photo.fileName || body.id + '_' + (i + 1) + '.jpg';
-      var blob = Utilities.newBlob(bytes, mimeType, fileName);
-      var file = dealerFolder.createFile(blob);
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      var directUrl = 'https://lh3.googleusercontent.com/d/' + file.getId();
-
-      photoUrls.push(directUrl);
-      savedPhotoMeta.push({
-        id: 'drive_' + file.getId(),
-        note: photo.note || '',
-        capturedAt: photo.capturedAt || body.submittedAt,
-        gps: photo.gps || '',
-        url: directUrl,
-      });
+    const sheet = db.getSheetByName('NghiemThu');
+    if (b.action === 'dealers' || b.action === 'submit') {
+      const dealers = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
+        .map(row => row.map(v => v.trim())).filter(r => r[0] && r[1])
+        .map(([code,name,province,district,region,address]) => ({code,name,province,district,region,address}));
+      if (b.action === 'dealers') return reply({ok:true,dealers});
+      return submitReport(sheet,b,dealers.find(d => d.code === b.dealerCode && d.name === b.dealerName));
     }
-
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SUBMISSIONS);
-    if (!sheet) {
-      throw new Error('Không tìm thấy sheet "' + SHEET_SUBMISSIONS + '".');
+    const rows = sheet.getDataRange().getValues().slice(1).filter(r => r[0]);
+    if (b.action === 'photo') {
+      const row = rows.find(r => r[0] === b.id);
+      const meta = row && JSON.parse(row[14]).find(p => p.id === b.photoId);
+      if (!meta) return reply({ok:false});
+      const file = DriveApp.getFileById(meta.id);
+      const parents = file.getParents();
+      if (file.getMimeType() !== 'image/jpeg' || !parents.hasNext() || parents.next().getId() !== PHOTO_FOLDER) return reply({ok:false});
+      return reply({ok:true,dataUrl:'data:image/jpeg;base64,' + Utilities.base64Encode(file.getBlob().getBytes())});
     }
-
-    sheet.appendRow([
-      body.id,
-      body.period || '',
-      body.dealerCode || '',
-      body.dealerName || '',
-      body.dealerProvince || '',
-      body.dealerDistrict || '',
-      body.dealerAddress || '',
-      body.tdvName || '',
-      "'" + sanitizePhone(body.tdvPhone),
-      body.note || '',
-      'Chờ duyệt',
-      '',
-      body.submittedAt || new Date().toISOString(),
-      savedPhotoMeta.length,
-      JSON.stringify(savedPhotoMeta),
-    ]);
-
-    return jsonResponse({
-      ok: true,
-      id: body.id,
-      photoUrls: photoUrls,
-    });
+    const matches = rows.filter(r => b.action === 'lookupByDealer'
+      ? String(r[2]).toUpperCase() === b.dealerCode
+      : b.action === 'lookupByPhone' && String(r[8]) === b.phone);
+    const submissions = matches.map(([id,period,dealerCode,dealerName,dealerProvince,dealerDistrict,dealerAddress,tdvName,tdvPhone,note,status,reviewNote,submittedAt,photoCount,photos]) =>
+      ({id,period,dealerCode,dealerName,dealerProvince,dealerDistrict,dealerAddress,tdvName,tdvPhone,note,status,reviewNote,submittedAt,photoCount,photos:JSON.parse(photos||'[]')}));
+    return reply({ok:true,submissions});
   } catch (err) {
-    return jsonResponse({ ok: false, error: String(err) });
+    return reply({ok:false,error:'Không xử lý được yêu cầu POSM.'});
+  }
+}
+
+function submitReport(sheet,b,d) {
+  if (!d || !/^HMB-\d{8}-\d{6}-[A-Z0-9]{4}$/.test(b.id) || !/^0[35789]\d{8}$/.test(b.tdvPhone) ||
+      !b.tdvName.trim() || !Array.isArray(b.photos) || b.photos.length < 1 || b.photos.length > 3) {
+    return reply({ok:false,error:'Kiểm tra đại lý, TDV và ảnh chụp.'});
+  }
+  const blobs = b.photos.map((p,i) => {
+    if (!p.dataUrl.startsWith('data:image/jpeg;base64,/9j/') || p.dataUrl.length > 6000000) throw Error('JPEG');
+    const bytes = Utilities.base64Decode(p.dataUrl.split(',')[1]);
+    if (bytes.length < 100 || bytes[bytes.length-2] !== -1 || bytes[bytes.length-1] !== -39) throw Error('JPEG');
+    return Utilities.newBlob(bytes,'image/jpeg',b.id+'_'+(i+1)+'.jpg');
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  const files = [];
+  try {
+    if (sheet.getRange('A:A').createTextFinder(b.id).matchEntireCell(true).findNext()) return reply({ok:false,error:'Mã phiếu đã tồn tại.'});
+    const folder = DriveApp.getFolderById(PHOTO_FOLDER);
+    if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Private');
+    const photos = blobs.map((blob,i) => {
+      const file = folder.createFile(blob);
+      files.push(file);
+      const p = b.photos[i];
+      return {id:file.getId(),link:file.getUrl(),note:String(p.note||'').slice(0,2000),gps:p.gps,capturedAt:p.capturedAt};
+    });
+    const safe = value => "'" + String(value||'').slice(0,5000);
+    sheet.appendRow([b.id,...[b.period,d.code,d.name,d.province,d.district,d.address,b.tdvName,b.tdvPhone,b.note].map(safe),
+      'Chờ duyệt','',new Date().toISOString(),photos.length,JSON.stringify(photos)]);
+    return reply({ok:true,id:b.id,photoIds:photos.map(p => p.id)});
+  } catch (err) {
+    files.forEach(file => file.setTrashed(true));
+    throw err;
+  } finally {
+    lock.releaseLock();
   }
 }

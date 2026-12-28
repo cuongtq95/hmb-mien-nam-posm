@@ -93,6 +93,11 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             </div>
           )}
 
+          {!dealerError && !isLoadingDealers && !dealers.length && (
+            <p role="status" className="text-sm text-[#6B5E5E]">
+              Chưa có đại lý. Quản lý cần nhập danh sách vào tab DaiLy trên Google Sheets, sau đó bạn chọn Tải lại danh sách.
+            </p>
+          )}
           {!selectedDealer ? (
             <DealerCombobox
               id="accept-dealer-search"
