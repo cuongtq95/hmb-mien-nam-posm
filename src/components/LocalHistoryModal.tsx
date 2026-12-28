@@ -1,3 +1,4 @@
+import {Followup,Retake} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
@@ -7,6 +8,7 @@ import { formatDateTimeVN, normalizeText } from '../utils/format';
 import { StatusBadge } from './StatusBadge';
 
 interface LocalHistoryModalProps {
+  retake:Retake;
   isOpen: boolean;
   submissions: PosmSubmission[];
   onClose: () => void;
@@ -19,7 +21,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
   submissions,
   onClose,
   onInspectInLookup,
-  onPreviewPhotos,
+  retake, onPreviewPhotos,
 }) => {
   const [shared, setShared] = useState(!isDemoMode());
   const [items, setItems] = useState<PosmSubmission[]>([]);
@@ -100,6 +102,19 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
+  useEffect(()=>{
+    if(!isOpen || !shared || isDemoMode())return;
+    const tick=setInterval(()=>{
+      if(!document.hidden&&!loading&&!loadingMore&&items.length){
+        const ids=new Set(items.map(r=>r.id))
+        fetchHistoryPage(0).then(({rows})=>{
+          const updates=new Map(rows.filter(r=>ids.has(r.id)).map(r=>[r.id,r]))
+          setItems(prev=>prev.map(r=>updates.get(r.id)??r))
+        }).catch(()=>{})
+      }
+    },45000)
+    return ()=>clearInterval(tick)
+  },[items,isOpen,shared,loading,loadingMore])
   if (!isOpen) return null;
   const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
     .sort((a,b) => (b.slice(3) + b.slice(0,2)).localeCompare(a.slice(3) + a.slice(0,2)));
@@ -191,12 +206,13 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                         </p>
                         <p className="text-xs text-[#6B5E5E] tabular-nums">
                           {item.program && <strong className="block">{item.program}</strong>}
-                          {item.publicMonths ? item.period : formatDateTimeVN(item.submittedAt)} · {item.photoCount} ảnh
+                          {item.submittedAt ? formatDateTimeVN(item.submittedAt) : item.period} · {item.photoCount} ảnh
                         </p>
                       </div>
                       <StatusBadge status={item.status} />
                     </div>
 
+                    <Followup row={item} retake={retake}/>
                     {item.note && (
                       <p className="text-xs text-[#5E5050] line-clamp-2">{item.note}</p>
                     )}

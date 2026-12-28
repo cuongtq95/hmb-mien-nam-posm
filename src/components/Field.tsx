@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { Dealer, PosmSubmission } from '../types/posm'
+import { isDemoMode, request } from '../services/posmApi'
+import { formatDateTimeVN } from '../utils/format'
+import { PhotoStrip } from './PhotoStrip'
+
+export const regions = ['Hồ Chí Minh 1','Hồ Chí Minh 2','Miền Tây','Miền Trung','Nam Miền Trung Tây Nguyên']
+export const kinds = ['Kệ trưng bày','Standee','Hanger','Decal','Khác']
+export const brands = ['BioAmicus','Ferrolip','Biolizin','Nebiolina','Hymega']
+export const panel = 'bg-white rounded-2xl p-4 sm:p-5 border border-[#EAE0E0] space-y-3 min-w-0'
+export const action = 'rounded-xl px-3 py-2 min-h-11 text-sm font-semibold bg-red-50 text-red-800 disabled:opacity-50'
+export type Report = PosmSubmission & {region:string;repCode:string;warning?:string}
+export type Session = {token:string;role:string}
+export type Open = (row:PosmSubmission,index:number)=>void
+export type Retake = (row:PosmSubmission)=>void
+
+export function Select({title,values,value,onChange,disabled,empty='Tất cả'}:{
+  title:string;values:string[];value:string;onChange:(v:string)=>void;disabled?:boolean;empty?:string
+}) {
+  return <label className="block text-xs font-semibold text-stone-600 min-w-0">{title}
+    <select className="mt-1 block w-full min-h-11 bg-white border border-stone-200 rounded-xl text-sm px-2 text-stone-900 disabled:bg-stone-50" value={value}
+      disabled={disabled} onChange={e=>onChange(e.target.value)}>
+      <option value="">{empty}</option>
+      {values.map(v=><option key={v}>{v}</option>)}
+    </select>
+  </label>
+}
+
+export function outcome(status?:string) {
+  if (!status) return 'Chưa chụp'
+  if (['Đã duyệt','Đạt','Đã thanh toán','Đã đối chiếu bảng hiệu'].includes(status)) return 'Đạt'
+  if (['Yêu cầu chụp lại','Cần bổ sung','Không đạt','Cần chụp lại'].includes(status)) return 'Cần chụp lại'
+  return 'Chờ duyệt'
+}
+export function Badge({status}:{status?:string}) {
+  const name=outcome(status)
+  const color={'Chưa chụp':'bg-stone-100 text-stone-600','Đạt':'bg-emerald-50 text-emerald-800','Chờ duyệt':'bg-amber-50 text-amber-800','Cần chụp lại':'bg-red-50 text-red-800'}[name]
+  return <span className={'inline-block text-xs font-semibold rounded-lg px-2 py-1 '+color}>{name}</span>
+}
+export function Followup({row,retake}:{row:PosmSubmission;retake:Retake}) {
+  if(outcome(row.status)!=='Cần chụp lại') return null
+  return <div className="text-sm text-red-800 mt-2 break-words"><p>{row.reviewNote || 'Liên hệ quản lý để bổ sung lý do.'}</p>
+    <button type="button" className={action+' mt-1'} onClick={()=>retake(row)}>Chụp lại</button></div>
+}
+
+export function useReports(session?:Session,expired?:()=>void) {
+  const [rows,setRows]=useState<Report[]|null>(null)
+  const [error,setError]=useState('')
+  const [version,refresh]=useState(0)
+  useEffect(()=>{
+    if(isDemoMode()){setRows([]);return}
+    let active=true, busy=false
+    const poll=async()=>{
+      if(document.hidden || busy || !navigator.onLine) return
+      busy=true
+      try {
+        const res=await request(session?{action:'adminRows',token:session.token}:{action:'progress'},AbortSignal.timeout(30000))
+        if(active){setRows(res.items.map((r:Report)=>({...r,photos:[],period:r.program||''})));setError('')}
+      }catch(e){
+        if(active){
+          if(e instanceof Error && e.message.includes('hết hạn'))expired?.()
+          setError('Chưa cập nhật được dữ liệu. Thử tải lại.')
+        }
+      }finally{busy=false}
+    }
+    void poll()
+    const timer=window.setInterval(poll,45000)
+    window.addEventListener('online',poll)
+    document.addEventListener('visibilitychange',poll)
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('online',poll);document.removeEventListener('visibilitychange',poll)}
+  },[session,version])
+  return {rows,error,reload:()=>refresh(n=>n+1)}
+}
+
+export function latest(rows:Report[]){
+  const map=new Map<string,Report>()
+  for(const row of rows)if(!map.has(row.dealerCode))map.set(row.dealerCode,row)
+  return map
+}
+export const rate=(n:number,d:number)=>d?Math.round(100*n/d):0
+export function counts(dealers:Dealer[],map:Map<string,Report>){
+  let done=0,pass=0,fail=0
+  for(const d of dealers){
+    const row=map.get(d.code)
+    if(!row)continue
+    done++
+    if(outcome(row.status)==='Đạt')pass++
+    if(outcome(row.status)==='Cần chụp lại')fail++
+  }
+  return {total:dealers.length,done,pass,fail,coverage:rate(done,dealers.length),approved:rate(pass,done)}
+}
+export function Stats({data}:{data:ReturnType<typeof counts>}){
+  return <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    {['Khách phụ trách','Đã chụp','Đạt','Độ phủ'].map((label,i)=><div className="bg-stone-50 rounded-xl px-3 py-2" key={label}>
+      <div className="text-xs text-stone-600">{label}</div>
+      <strong className={'text-xl '+(i===2?'text-emerald-700':i===3?'text-red-700':'')}>{[data.total,data.done,data.pass,data.coverage+'%'][i]}</strong>
+    </div>)}
+  </div>
+}
+
+type Props={dealers:Dealer[];program:string;onSelect?:(d:Dealer)=>void;programs?:string[];open?:Open;retake?:Retake}
+export function Field({dealers,program,onSelect,programs,open,retake}:Props){
+  const [{area,rep},setFilter]=useState<{area:string;rep:string}>(()=>{
+    try{return JSON.parse(localStorage.getItem('posm:field')||'null')||{area:'',rep:''}}catch{return {area:'',rep:''}}
+  })
+  const update=(area:string,rep:string)=>{
+    setFilter({area,rep})
+    try{localStorage.setItem('posm:field',JSON.stringify({area,rep}))}catch{/* optional */}
+  }
+  const [selected,pick]=useState('')
+  const {rows,error,reload}=useReports()
+  const regional=dealers.filter(d=>d.region===area)
+  const reps=new Map(regional.filter(d=>d.repCode).map(d=>[d.repCode!,d.repName]))
+  const list=regional.filter(d=>rep&&d.repCode===rep)
+  const filter=onSelect?program:selected
+  const reports=latest((rows||[]).filter(r=>!filter||r.program===filter))
+  return <div className={onSelect?'space-y-3':panel+' mb-4'}>
+    {!onSelect&&<div className="flex items-center justify-between"><h2 className="font-bold">Tiến độ theo TDV</h2><button className={action} onClick={reload}>Cập nhật</button></div>}
+    <div className="grid grid-cols-2 gap-2">
+      <Select title="Khu vực" values={regions} value={area} empty="Chọn khu vực" onChange={v=>update(v,'')}/>
+      <label className="text-xs font-semibold text-stone-600 min-w-0">TDV phụ trách
+        <select className="block w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>update(area,e.target.value)}>
+          <option value="">Chọn TDV</option>
+          {[...reps].map(([code,name])=><option value={code} key={code}>{name} · {code}</option>)}
+        </select>
+      </label>
+    </div>
+    {programs&&<Select title="Chương trình của TDV" values={programs} value={selected} onChange={pick}/>}
+    {area&&!reps.size&&<p className="text-sm">Chưa phân công TDV tại khu vực này.</p>}
+    {rep&&error&&<button className={action} onClick={reload}>{error}</button>}
+    {rep&&rows&&!onSelect&&<Stats data={counts(list,reports)}/>}
+    {rep&&<div className="divide-y divide-stone-100 max-h-96 overflow-auto">
+      {list.map(d=>{
+        const row=reports.get(d.code)
+        const title=<><span className="min-w-0 break-words">{d.name}<small className="block text-stone-500">{d.code}</small></span>
+          <span className="shrink-0">{rows?<Badge status={row?.status}/>: 'Chưa đồng bộ'}</span></>
+        return onSelect?<button key={d.code} type="button" className="w-full text-left text-sm py-3 flex justify-between gap-2 items-center hover:bg-red-50" onClick={()=>onSelect(d)}>{title}</button>:
+        <div key={d.code} className="py-3 space-y-2 text-sm"><div className="flex justify-between gap-2">{title}</div>
+          {row&&open&&retake&&<><p>{row.program} · {formatDateTimeVN(row.submittedAt)}</p><PhotoStrip key={row.id} item={row} onOpen={open}/><Followup row={row} retake={retake}/></>}
+        </div>
+      })}
+    </div>}
+  </div>
+}

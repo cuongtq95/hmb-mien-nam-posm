@@ -7,7 +7,7 @@ import { normalizeLookupPhone, sanitizePhone } from '../utils/format';
 
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL as string | undefined)?.trim() || '';
 
-async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
+export async function request(payload: Record<string, unknown>, signal?: AbortSignal) {
   const response = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -64,7 +64,7 @@ function mergeSubmissions(remoteList: PosmSubmission[], localList: PosmSubmissio
 }
 
 type Catalog = { dealers: Dealer[]; programs: string[] };
-const catalogKey = 'posm:catalog:v1:' + APPS_SCRIPT_URL;
+const catalogKey = 'posm:catalog:v2:' + APPS_SCRIPT_URL;
 let pendingCatalog: Promise<Catalog> | undefined;
 
 export function savedCatalog(): Catalog | null {
@@ -155,6 +155,7 @@ async function downloadPhoto(id: string, index: number, signal: AbortSignal): Pr
 }
 
 type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {
+  reviewNote?: string;
   months: string[];
   thumbs?: string[];
   submittedAt?: string;
@@ -178,7 +179,7 @@ export async function fetchPublicHistory(dealerCode?: string, signal?: AbortSign
 function readPublicRows(result: { items: PublicRow[] }): PosmSubmission[] {
   if (!Array.isArray(result.items)) throw new Error('Không tải được lịch sử chung.');
   return result.items.map((row: PublicRow) => ({
-    id: row.id, dealerCode: row.dealerCode, dealerName: row.dealerName,
+    reviewNote: row.reviewNote, id: row.id, dealerCode: row.dealerCode, dealerName: row.dealerName,
     program: row.program, photoCount: row.photoCount, status: row.status,
     thumbs: row.thumbs, publicMonths: row.months, period: row.period || (row.months.length ? 'Tháng ' + row.months.join(' · ') : 'Chưa rõ tháng'),
     photos: [], note: '', tdvPhone: '', tdvName: '', submittedAt: row.submittedAt || '',
@@ -257,7 +258,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
     await new Promise((resolve) => setTimeout(resolve, 350));
     const submission: PosmSubmission = {
       id,
-      program: payload.program,
+      program: payload.program, kind: payload.kind, brand: payload.brand,
       period: payload.period,
       dealerCode: payload.dealer.code,
       dealerName: payload.dealer.name,
@@ -280,10 +281,10 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
   // Live Google Apps Script Web App submission
   // Using text/plain avoids CORS preflight issues with Google Apps Script Web Apps
   const json = await request({
-    action: 'submit',
+    action: 'submit', region: payload.dealer.region, repCode: payload.dealer.repCode,
     retryKey: payload.retryKey,
     id,
-    program: payload.program,
+    program: payload.program, kind: payload.kind, brand: payload.brand,
     period: payload.period,
     dealerCode: payload.dealer.code,
     dealerName: payload.dealer.name,
@@ -310,7 +311,7 @@ export async function submitPosmReport(payload: SubmitPosmPayload): Promise<Posm
 
   const submission: PosmSubmission = {
     id: json.id || id,
-    program: payload.program,
+    program: payload.program, kind: payload.kind, brand: payload.brand,
     period: payload.period,
     dealerCode: payload.dealer.code,
     dealerName: payload.dealer.name,

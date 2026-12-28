@@ -1,3 +1,5 @@
+import {request,isDemoMode} from '../services/posmApi';
+import {normalizeLookupPhone} from '../utils/format';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, MapPin, X } from 'lucide-react';
 import { Dealer } from '../types/posm';
@@ -28,6 +30,21 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [phoneCodes,found] = useState<string[]>([]);
+  const [message,notify] = useState('');
+  const phone = normalizeLookupPhone(query);
+  useEffect(()=>{
+    found([]);notify('');
+    if(!phone || isDemoMode())return;
+    let active=true;
+    notify('Đang tra SĐT khách hàng…');
+    const timer=setTimeout(()=>{
+      request({action:'customerPhone',phone},AbortSignal.timeout(18000)).then(res=>{
+        if(active){found(res.codes);notify('')}
+      }).catch(()=>{if(active)notify('Không tra được SĐT. Thử lại bằng mã KH.')});
+    },350);
+    return ()=>{clearTimeout(timer);active=false}
+  },[phone]);
   const searchIndex = useMemo(() => dealers.map(d =>
     normalizeText(`${d.code} ${d.name} ${d.province} ${d.district} ${d.region} ${d.address}`)
   ), [dealers]);
@@ -37,10 +54,10 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
     if (!q) return dealers.slice(0, 20);
     const matches: Dealer[] = [];
     for (let i = 0; i < dealers.length && matches.length < 30; i++) {
-      if (searchIndex[i].includes(q)) matches.push(dealers[i]);
+      if (searchIndex[i].includes(q) || phoneCodes.includes(dealers[i].code)) matches.push(dealers[i]);
     }
     return matches;
-  }, [dealers, searchIndex, query]);
+  }, [dealers, searchIndex, query, phoneCodes]);
 
   useEffect(() => {
     setHighlightedIndex(0);
@@ -151,7 +168,7 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
         >
           {isLoading ? (
             <li role="status" className="px-4 py-4 text-sm text-stone-600">Đang tải đại lý. Bạn có thể nhập từ khóa trước.</li>
-          ) : filteredDealers.length === 0 ? (
+          ) : message && !filteredDealers.length ? <li className="p-3 text-sm">{message}</li> : filteredDealers.length === 0 ? (
             <li className="px-4 py-4 text-sm text-[#7A6A6A] text-center">
               Không tìm thấy đại lý phù hợp với &ldquo;{query}&rdquo;.
             </li>

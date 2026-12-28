@@ -103,7 +103,7 @@ export function drawTimemarkOnCanvas(
   const addressRaw = meta.address ? 'Google Maps (ước tính): ' + meta.address : 'Vị trí theo tọa độ GPS';
   const warning = meta.gps.accuracy > 50
     ? `CẢNH BÁO ±${Math.ceil(meta.gps.accuracy)} m · Đối chiếu bảng hiệu` : '';
-  const tdvLineRaw = `TDV: ${meta.tdvName.trim()} · ${sanitizePhone(meta.tdvPhone)} · ${meta.period}`;
+  const tdvLineRaw = `TDV: ${meta.dealer.repCode || ""} ${meta.tdvName.trim()} · ${sanitizePhone(meta.tdvPhone)} · ${meta.period}`;
   const gpsLineRaw = formatGpsLine(meta.gps);
   const noteRaw = meta.note?.trim() ? `Ghi chú: ${meta.note.trim()}` : '';
 

@@ -6,7 +6,7 @@ export type PosmStatus =
   | 'Yêu cầu chụp lại'
   | 'Cần bổ sung';
 
-export type MainTab = 'nghiem-thu' | 'tra-cuu';
+export type MainTab = 'nghiem-thu' | 'tra-cuu' | 'duyet' | 'dashboard';
 export type LookupMode = 'dealer' | 'phone';
 export type CaptureStage = 'form' | 'camera' | 'review' | 'success';
 
@@ -16,6 +16,8 @@ export interface Dealer {
   province: string;
   district: string;
   region: string;
+  repCode?: string;
+  repName?: string;
   address: string;
 }
 
@@ -64,6 +66,8 @@ export interface PosmSubmission {
   photoCount: number;
   photos: SubmissionPhotoRef[];
   program?: string;
+  kind?: string;
+  brand?: string;
   receipt?: string;
   publicMonths?: string[];
   thumbs?: string[];
@@ -77,6 +81,8 @@ export interface DraftIdentity {
 }
 
 export interface SubmitPosmPayload extends DraftIdentity {
+  kind: string;
+  brand: string;
   program: string;
   period: string;
   dealer: Dealer;

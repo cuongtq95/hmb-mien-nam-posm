@@ -30,6 +30,8 @@ import {
   saveTdvProfile,
 } from './services/localStorageDb';
 
+import { Field, Session } from './components/Field';
+const Management = lazy(() => import('./components/Management').then(m=>({default:m.Management})));
 const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
 
 export function App() {
@@ -41,6 +43,9 @@ export function App() {
   // Dealers catalog
   const [initial] = useState(savedCatalog);
   const [programs, setPrograms] = useState<string[]>(initial?.programs ?? []);
+  const [session,setSession] = useState<Session>();
+  const [kind,setKind] = useState('');
+  const [brand,setBrand] = useState('');
   const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [refreshing, setRefreshing] = useState(true);
@@ -49,7 +54,7 @@ export function App() {
 
   // Acceptance form state
   const [selectedDealer, setSelectedDealer] = useState<Dealer | null>(null);
-  const [tdvName, setTdvName] = useState<string>(() => getSavedTdvProfile().name);
+  const [tdvName, setTdvName] = useState<string>(() => demoMode ? getSavedTdvProfile().name : '');
   const [tdvPhone, setTdvPhone] = useState<string>(() => getSavedTdvProfile().phone);
   const [note, setNote] = useState<string>('');
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
@@ -112,13 +117,15 @@ export function App() {
       if (!active || !draft?.photos.length) return;
       setIdentity({ id: draft.id, retryKey: draft.retryKey });
       setProgram(draft.program);
+      setKind(draft.kind || '');
+      setBrand(draft.brand || '');
       setSelectedDealer(draft.dealer);
       setTdvName(draft.tdvName);
       setTdvPhone(draft.tdvPhone);
       setNote(draft.note);
       setCapturedPhotos(draft.photos);
       setRestored(true);
-      setCaptureStage('review');
+      setCaptureStage(draft.kind && draft.brand ? 'review' : 'form');
     }).catch(() => {
       if (active) setDraftError('Không đọc được bản nháp. Kiểm tra bộ nhớ trình duyệt.');
     }).finally(() => {
@@ -138,15 +145,21 @@ export function App() {
     if (!identity || !selectedDealer) return;
     let active = true;
     setSaved(false);
-    saveDraft({ ...identity, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
+    saveDraft({ ...identity, kind, brand, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
       .then(() => {
         if (active) { setSaved(true); setDraftError(''); }
       }).catch(() => {
         if (active) setDraftError('Không lưu được bản nháp. Đừng đóng trang trước khi gửi thành công.');
       });
     return () => { active = false; };
-  }, [identity, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
+  }, [identity, kind, brand, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
 
+  // Older drafts predate assignment and product fields. Require confirmation before submitting.
+  useEffect(()=>{
+    if(!restored || !selectedDealer || selectedDealer.repCode)return;
+    const d=dealers.find(x=>x.code===selectedDealer.code);
+    if(d?.repCode && d.repName){setSelectedDealer(d);setTdvName(d.repName)}
+  },[restored,dealers,selectedDealer]);
   const handleCapturePhoto = (photo: CapturedPhoto) => {
     if (!identity) setIdentity({ id: generateSubmissionId(), retryKey: crypto.randomUUID() });
     setCapturedPhotos(prev => [...prev, photo]);
@@ -210,7 +223,7 @@ export function App() {
     setSubmitError(null);
     try {
       const submission = await submitPosmReport({
-        ...identity,
+        ...identity, kind, brand,
         program,
         period,
         dealer: selectedDealer,
@@ -223,7 +236,7 @@ export function App() {
       setRestored(false);
       setDraftError('');
       setLastSubmitted(submission);
-      setProgram('');
+      setProgram(''); setKind(''); setBrand('');
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
       setNote('');
@@ -238,15 +251,27 @@ export function App() {
     }
   };
 
-  const changeDealer = (dealer: Dealer | null) => {
+  const changeDealer = (dealer: Dealer | null, retake?: PosmSubmission) => {
     const clearNote = Boolean(selectedDealer && selectedDealer.code !== dealer?.code);
     if (!discardPhotos(clearNote)) return;
     setSelectedDealer(dealer);
+    if (!demoMode) setTdvName(dealer?.repName || '');
+    if (retake) {
+      setProgram(retake.program || '');
+      setKind(retake.kind || '');
+      setBrand(retake.brand || '');
+    }
     setCaptureStage('form');
     setActiveTab('nghiem-thu');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const retake = (row:PosmSubmission) => {
+    const d=dealers.find(x=>x.code===row.dealerCode);
+    if (!d) { window.alert('Khách hàng không còn trong danh mục.'); return; }
+    setIsHistoryOpen(false);
+    changeDealer(d,row);
+  };
   const [historyJump, setHistoryJump] = useState(0);
   const handleJumpToDealerLookup = (submission: PosmSubmission) => {
     setHistoryJump(n => n + 1);
@@ -271,7 +296,7 @@ export function App() {
           dealer={selectedDealer}
           tdvName={tdvName}
           tdvPhone={tdvPhone}
-          program={program}
+          program={[program,kind,brand].filter(Boolean).join(' · ')}
           generalNote={note}
           existingPhotos={capturedPhotos}
           maxPhotos={3}
@@ -305,46 +330,10 @@ export function App() {
           aria-label="POSM - HMB Miền Nam"
           className="flex items-center gap-1 border-b border-[#EAE0E0]"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'nghiem-thu'}
-            onClick={() => setActiveTab('nghiem-thu')}
-            className={`relative flex-1 sm:flex-none px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
-              activeTab === 'nghiem-thu'
-                ? 'text-[#C8161D]'
-                : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
-            }`}
-          >
-            Nghiệm thu
-            {activeTab === 'nghiem-thu' && (
-              <span
-                aria-hidden="true"
-                className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#C8161D]"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'tra-cuu'}
-            onPointerEnter={() => void import('./components/LookupView').catch(() => {})}
-            onClick={() => setActiveTab('tra-cuu')}
-            className={`relative flex-1 sm:flex-none px-4 py-3 text-sm sm:text-base font-bold transition-colors ${
-              activeTab === 'tra-cuu'
-                ? 'text-[#C8161D]'
-                : 'text-[#6B5E5E] hover:text-[#1F1A1A]'
-            }`}
-          >
-            Tra cứu
-            {activeTab === 'tra-cuu' && (
-              <span
-                aria-hidden="true"
-                className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#C8161D]"
-              />
-            )}
-          </button>
+          {([['nghiem-thu','Chụp ảnh'],['tra-cuu','Tra cứu'],['duyet','Duyệt'],['dashboard','Tiến độ']] as const).map(([key,label])=>
+            <button type="button" role="tab" key={key} aria-selected={activeTab===key}
+              className={'flex-1 sm:flex-none px-1 sm:px-5 py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
+              onClick={()=>setActiveTab(key)}>{label}</button>)}
         </div>
       </nav>
 
@@ -362,6 +351,7 @@ export function App() {
         )}
         {activeTab === 'nghiem-thu' && captureStage === 'form' && (
           <AcceptanceForm
+            {...{kind,brand,setKind,setBrand,demoMode}}
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
             refreshing={refreshing}
@@ -391,7 +381,7 @@ export function App() {
             tdvName={tdvName}
             tdvPhone={tdvPhone}
             note={note}
-            program={program}
+            program={[program,kind,brand,selectedDealer.region,selectedDealer.repCode].filter(Boolean).join(' · ')}
             period={period}
             photos={capturedPhotos}
             isSubmitting={isSubmitting}
@@ -410,6 +400,7 @@ export function App() {
             onGoToLookup={() => handleJumpToDealerLookup(lastSubmitted)}
             onStartNew={() => {
               setSelectedDealer(null);
+              if(!demoMode)setTdvName('');
               setLastSubmitted(null);
               setCapturedPhotos([]);
               setCaptureStage('form');
@@ -419,7 +410,8 @@ export function App() {
 
         {activeTab === 'tra-cuu' && (
           <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
-            <LookupView
+            <Field dealers={dealers} program="" programs={programs} open={openPhoto} retake={retake}/>
+            <LookupView retake={retake}
               loadingCatalog={isLoadingDealers}
               key={historyJump}
               programs={programs}
@@ -435,6 +427,9 @@ export function App() {
             />
           </Suspense>
         )}
+        {(activeTab==='duyet'||activeTab==='dashboard')&&<Suspense fallback={<p>Đang mở quản lý…</p>}>
+          <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'} open={openPhoto}/>
+        </Suspense>}
       </main>
 
       {/* Footer */}
@@ -443,7 +438,7 @@ export function App() {
       </footer>
 
       {/* Modals */}
-      <LocalHistoryModal
+      <LocalHistoryModal retake={retake}
         isOpen={isHistoryOpen}
         submissions={localHistory}
         onClose={() => setIsHistoryOpen(false)}

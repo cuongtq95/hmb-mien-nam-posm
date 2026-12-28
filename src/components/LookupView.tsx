@@ -1,3 +1,4 @@
+import {Followup,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -38,6 +39,7 @@ function photoMonths(item: PosmSubmission) {
 }
 
 interface LookupViewProps {
+  retake:Retake;
   loadingCatalog?: boolean;
   programs: string[];
   dealers: Dealer[];
@@ -74,7 +76,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   initialPhone = '',
   onLookupByDealer,
   onLookupByPhone,
-  onRetakeForDealer,
+  retake, onRetakeForDealer,
   onPreviewSubmissionPhotos,
 }) => {
   const [mode, setMode] = useState<LookupMode>(initialMode);
@@ -174,6 +176,24 @@ export const LookupView: React.FC<LookupViewProps> = ({
     }
   };
 
+  useEffect(()=>{
+    let active=true;
+    const refresh=async()=>{
+      if(document.hidden || !navigator.onLine)return;
+      try{
+        if(mode==='dealer'&&selectedDealer){
+          const list=await onLookupByDealer(selectedDealer.code);
+          if(active)setDealerResults(list)
+        }else if(mode==='phone'&&searchedPhone){
+          const list=await onLookupByPhone(searchedPhone);
+          if(active)setPhoneResults(list)
+        }
+      }catch{/* retain the last successful read */}
+    };
+    const timer=setInterval(refresh,45000);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+  },[mode,selectedDealer,searchedPhone,onLookupByDealer,onLookupByPhone]);
   // Sync external navigation into LookupView (e.g., from SubmitSuccess or LocalHistory)
   useEffect(() => {
     if (initialMode) setMode(initialMode);
@@ -551,7 +571,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                     {item.note}
                                   </p>
                                 )}
-                                {item.reviewNote && (
+                                <Followup row={item} retake={retake}/>
+                                {item.reviewNote && outcome(item.status)!=="Cần chụp lại" && (
                                   <p className="inline-flex items-start gap-1 text-xs font-medium text-[#9A3412] bg-[#FFF7ED] px-2 py-1 rounded-lg">
                                     <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                                     <span>Phản hồi duyệt: {item.reviewNote}</span>
@@ -893,7 +914,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                     {sub.note}
                                                   </p>
                                                 )}
-                                                {sub.reviewNote && (
+                                                <Followup row={sub} retake={retake}/>
+                                                {sub.reviewNote && outcome(sub.status)!=="Cần chụp lại" && (
                                                   <p className="text-xs font-medium text-[#9A3412]">
                                                     Phản hồi: {sub.reviewNote}
                                                   </p>

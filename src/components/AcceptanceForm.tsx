@@ -1,3 +1,4 @@
+import { Field, Select, kinds, brands } from './Field';
 import React from 'react';
 import { Store, User, RefreshCw, Camera, Images, ArrowRight, Check, Info } from 'lucide-react';
 import { Dealer } from '../types/posm';
@@ -5,6 +6,8 @@ import { DealerCombobox } from './DealerCombobox';
 import { isValidVietnamPhone } from '../utils/format';
 
 interface AcceptanceFormProps {
+  kind:string; brand:string; demoMode:boolean;
+  setKind:(s:string)=>void; setBrand:(s:string)=>void;
   dealers: Dealer[];
   refreshing: boolean;
   isLoadingDealers: boolean;
@@ -28,7 +31,7 @@ interface AcceptanceFormProps {
 }
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
-  dealers,
+  dealers, kind, brand, setKind, setBrand, demoMode,
   refreshing,
   isLoadingDealers,
   dealerError,
@@ -53,8 +56,8 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const isPhoneValid = isValidVietnamPhone(tdvPhone);
   const hasPhotos = photoCount > 0;
   const ActionIcon = hasPhotos ? Images : Camera;
-  const dealerActive = !selectedDealer || dealers.some(d => d.code === selectedDealer.code && d.name === selectedDealer.name);
-  const canContinue = Boolean(programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
+  const dealerActive = !selectedDealer || dealers.some(d => d.code === selectedDealer.code && d.name === selectedDealer.name && (demoMode || (!!d.repCode && d.repCode===selectedDealer.repCode && d.repName===tdvName && d.region===selectedDealer.region)));
+  const canContinue = Boolean(kind && brand && programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
 
   return (
     <section aria-labelledby="acceptance-heading" className="space-y-3 sm:space-y-4">
@@ -86,6 +89,10 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
           {programs.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Select title="Loại POSM *" value={kind} values={kinds} empty="Chọn loại" onChange={setKind} disabled={hasPhotos && Boolean(kind)}/>
+          <Select title="Nhãn hàng *" value={brand} values={brands} empty="Chọn nhãn" onChange={setBrand} disabled={hasPhotos && Boolean(brand)}/>
+        </div>
         {!isLoadingDealers && !dealerError && !programs.length && (
           <p role="status" className="mt-2 text-sm text-[#6B5E5E]">Chưa có chương trình. Vui lòng liên hệ quản lý.</p>
         )}
@@ -135,15 +142,17 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             </p>
           )}
           {!selectedDealer ? (
+            <>
+            {!demoMode&&<Field dealers={dealers} program={program} onSelect={onSelectDealer}/>}
             <DealerCombobox
               id="accept-dealer-search"
-              label="Tìm đại lý"
+              label="Hoặc tìm khách hàng trực tiếp"
               required
-              placeholder="Mã, tên hoặc khu vực"
+              placeholder="Tên, mã KH hoặc SĐT đầy đủ"
               dealers={dealers}
               isLoading={isLoadingDealers}
               onSelect={(dealer) => onSelectDealer(dealer)}
-            />
+            /></>
           ) : (
             <div className="rounded-xl bg-[#FFF8F8] border border-[#F4C7C9] p-3.5 space-y-3">
               <div className="flex items-start gap-2.5">
@@ -163,6 +172,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                   </p>
                   <p className="text-xs text-[#7D6E6E] leading-relaxed">
                     {selectedDealer.address}
+                    {!demoMode&&<strong className="block text-sm text-red-800 mt-2">Phân công cố định · {selectedDealer.region}<br/>{selectedDealer.repName || 'Chưa có TDV'} · {selectedDealer.repCode}</strong>}
                   </p>
                 </div>
               </div>
@@ -199,12 +209,12 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               </label>
               <input
                 id="tdv-name-input"
-                readOnly={hasPhotos}
+                readOnly={hasPhotos||!demoMode}
                 type="text"
                 autoComplete="name"
                 value={tdvName}
                 onChange={(e) => onChangeTdvName(e.target.value)}
-                placeholder="Ví dụ Nguyễn Văn An"
+                placeholder="Tự điền khi chọn khách hàng"
                 className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
               />
             </div>
@@ -304,7 +314,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
 
         {!canContinue && (
           <p className="text-center text-xs text-[#7D6E6E]">
-            Vui lòng chọn chương trình, đại lý, nhập họ tên và số điện thoại hợp lệ để mở Camera.
+            Chọn chương trình, loại POSM, nhãn hàng, khách hàng và nhập SĐT TDV hợp lệ để mở Camera.
           </p>
         )}
       </div>
