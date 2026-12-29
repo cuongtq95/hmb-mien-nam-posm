@@ -272,31 +272,31 @@ export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
       </div>
 
       <div className="rounded-xl bg-[#FAF7F7] border border-[#ECE2E2] p-4 text-left space-y-2 text-sm">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[#7A6B6B]">Mã phiếu</span>
-          <span className="font-bold text-[#1F1A1A] tabular-nums">{submission.id}</span>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <span className="shrink-0 text-[#6B5E5E]">Mã phiếu</span>
+          <span className="font-bold text-[#1F1A1A] tabular-nums max-sm:text-[13px]">{submission.id}</span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[#7A6B6B]">Đại lý</span>
-          <span className="font-semibold text-[#1F1A1A] text-right">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <span className="shrink-0 text-[#6B5E5E]">Đại lý</span>
+          <span className="font-semibold text-[#1F1A1A] sm:text-right">
             {submission.dealerName} ({submission.dealerCode})
             <span className="block text-[#C8161D]">{submission.program}</span>
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[#7A6B6B]">Thời gian gửi</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="shrink-0 text-[#6B5E5E]">Thời gian gửi</span>
           <span className="font-medium text-[#1F1A1A] tabular-nums">
             {formatDateTimeVN(submission.submittedAt)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[#7A6B6B]">Số ảnh đính kèm</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="shrink-0 text-[#6B5E5E]">Số ảnh đính kèm</span>
           <span className="font-semibold text-[#1F1A1A] tabular-nums">
             {submission.photoCount} ảnh
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[#7A6B6B]">Trạng thái</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="shrink-0 text-[#6B5E5E]">Trạng thái</span>
           <StatusBadge status={submission.status} />
         </div>
       </div>

@@ -84,7 +84,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
       }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       className="m-auto w-[96vw] max-w-5xl max-h-[96dvh] rounded-2xl bg-white backdrop:bg-black/80">
-      <div className="flex flex-col max-h-[94dvh]">
+      <div className="flex flex-col h-[94dvh]">
         <div className="flex items-center gap-1 px-3 py-2 shrink-0">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold line-clamp-2">{dealerName} <span className="whitespace-nowrap">({item.dealerCode})</span></h2>
@@ -94,7 +94,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
           <button type="button" aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
-        <div className="overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
+        <div className="flex-1 overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
           {error ? (
             <div className="text-center p-8 text-sm" role="alert">
               <p>Không tải được ảnh {index + 1}. Hãy kiểm tra kết nối hoặc liên hệ người quản lý phiếu.</p>
@@ -109,9 +109,9 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
           ) : src ? (
             <img decoding="async" src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onError={() => setError(true)}
               onClick={() => setZoom(!zoom)}
-              className={zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full max-h-[70dvh] object-contain cursor-zoom-in'} />
+              className={zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full h-full object-contain cursor-zoom-in'} />
           ) : (
-            <div role="status" className="relative flex min-h-[38dvh] items-center justify-center text-sm">
+            <div role="status" className="relative flex h-full items-center justify-center text-sm">
               {item.thumbs?.[index] && (
                 <img className="absolute inset-0 h-full w-full object-contain" alt="" src={'data:image/jpeg;base64,' + item.thumbs[index]} />
               )}
