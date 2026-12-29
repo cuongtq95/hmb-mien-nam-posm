@@ -53,6 +53,7 @@ function PhotoPreview({ photo, number }: { photo: CapturedPhoto; number: number 
 }
 
 interface PhotoReviewScreenProps {
+  minimum:number;
   dealer: Dealer;
   tdvName: string;
   tdvPhone: string;
@@ -76,7 +77,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
   note,
   program,
   period,
-  photos,
+  photos, minimum,
   isSubmitting,
   submitError,
   onUpdatePhotoNote,
@@ -86,6 +87,8 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
   onSubmit,
 }) => {
   const canAddMore = photos.length < 3;
+  const kb=Math.ceil(photos.reduce((total,p)=>total+p.dataUrl.length*.75,0)/1024)
+  const missing=minimum-photos.length
 
   return (
     <section aria-labelledby="review-heading" className="space-y-4">
@@ -202,13 +205,14 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
         )}
       </div>
 
+      {missing>0&&<p role="status" className="text-sm font-bold text-amber-900">Cần chụp thêm {missing} ảnh. Chương trình yêu cầu tối thiểu {minimum} ảnh.</p>}
       {submitError && (
         <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-sm text-[#991B1B]">
           {submitError}
         </div>
       )}
 
-      <p className="text-sm text-amber-900">Sau khi gửi, mọi người có thể xem và lưu ảnh gốc cùng toàn bộ watermark.</p>
+      <p className="text-sm text-amber-900">Sau khi gửi, mọi người có thể xem ghi chú, tải ảnh gốc và xem toàn bộ watermark.</p>
       <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3 pt-1">
         {canAddMore && (
           <button
@@ -225,13 +229,13 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
         <button
           type="button"
           onClick={onSubmit}
-          disabled={isSubmitting || photos.length === 0}
+          disabled={isSubmitting || missing>0}
           className="flex-1 min-h-[50px] px-5 py-3 rounded-2xl bg-[#C8161D] hover:bg-[#A81117] disabled:bg-[#E7D4D5] disabled:text-[#9A7E7F] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
         >
           {isSubmitting ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-              <span>Đang gửi nghiệm thu...</span>
+              <span role="status">Đang gửi {photos.length} ảnh (~{kb} KB)…</span>
             </>
           ) : (
             <>
@@ -246,13 +250,15 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
 };
 
 interface SubmitSuccessScreenProps {
+  stops:{d:Dealer;label:string}[];
+  onNext:(d:Dealer)=>void;
   submission: PosmSubmission;
   onGoToLookup: () => void;
   onStartNew: () => void;
 }
 
 export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
-  submission,
+  submission, stops, onNext,
   onGoToLookup,
   onStartNew,
 }) => {
@@ -301,6 +307,12 @@ export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
         </div>
       </div>
 
+      {stops.length>0&&<div className="space-y-1 text-left">
+        <h2 className="text-sm font-bold">Điểm tiếp theo của TDV</h2>
+        {stops.map(({d,label})=><button type="button" key={d.code} onClick={()=>onNext(d)} className="w-full text-left text-sm rounded-xl border border-stone-200 p-3">
+          <strong>{d.name}</strong><span className="block text-xs text-red-800">{[d.code,d.district,label].filter(Boolean).join(' · ')}</span>
+        </button>)}
+      </div>}
       <div className="flex flex-col sm:flex-row gap-3 pt-1">
         <button
           type="button"

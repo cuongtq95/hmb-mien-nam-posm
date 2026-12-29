@@ -52,7 +52,7 @@ Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở
 ### Cài đặt cho môi trường mới
 
 1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
-   - ChuongTrinh - TenChuongTrinh, HuongDan, LoaiPOSM, NhanHang (A đến D). Hướng dẫn hiển thị công khai. Hai cột cuối tùy chọn, máy chủ lấy theo chương trình khi gửi và ghi vào X, Y của NghiemThu. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
+   - ChuongTrinh - TenChuongTrinh, HuongDan, LoaiPOSM, NhanHang, SoAnhToiThieu (A đến E). Hướng dẫn hiển thị công khai. Hai cột C và D tùy chọn, máy chủ lấy theo chương trình khi gửi và ghi vào X, Y của NghiemThu. Cột E chọn 1, 2 hoặc 3, mặc định 1. Máy chủ kiểm tra lại khi gửi. Ghi chú chung và ghi chú ảnh hiển thị công khai khi mở ảnh gốc. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
    - DaiLy - MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi, MaTDV, TenTDV, SDTKhachHang
    - NghiemThu - Chương trình, Tháng chụp, Mã đại lý, Tên đại lý, Số ảnh, Thư mục ảnh, Trạng thái, Ảnh 1, Ảnh 2, Ảnh 3, Phản hồi duyệt, Ghi chú, Họ tên TDV, Số điện thoại, Thời gian gửi, Đợt, Mã phiếu, Tỉnh thành, Quận huyện, Địa chỉ, LinkAnhJSON, Khu vực, Mã TDV, Loại POSM, Nhãn hàng, Người duyệt, Lúc duyệt
 2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại. Sau đó chạy configureManagement từ trình biên tập để tạo tệp mã riêng, chuyển ảnh thu nhỏ cũ sang Drive. Kiểm tra bằng checkManagement.
@@ -82,3 +82,9 @@ Trong **Tiến độ**, chọn một khu vực trên biểu đồ hoặc một d
 - Mở ảnh trong tab Duyệt. D để duyệt, T để mở lựa chọn lý do, phím trái và phải để đổi ảnh. “Duyệt & mở phiếu kế tiếp” chuyển tới phiếu chờ phía sau theo bộ lọc hiện tại.
 - “Cần bổ sung” yêu cầu lý do công khai và tính vào nhóm cần chụp lại. “Đã đối chiếu bảng hiệu” chỉ áp dụng với cảnh báo GPS và được tính là Đạt.
 - Tiến độ xuất CSV theo danh sách đang lọc, mỗi khách hàng một dòng theo phiếu mới nhất. Sao chép báo cáo để tự gửi qua Zalo. Danh sách nhắc chỉ gồm khách hàng chưa chụp hoặc cần chụp lại.
+
+### Chụp ngoại tuyến
+
+Mở web qua HTTPS khi có mạng để tải giao diện và danh mục lần đầu. Sau khi Service Worker cài xong, có thể mở lại trang trên cùng trình duyệt và chụp nháp nếu camera, GPS và bộ nhớ thiết bị khả dụng. Gửi phiếu khi có mạng. Không xóa dữ liệu trang khi còn nháp. Service Worker chỉ lưu tài nguyên tĩnh. Khi triển khai nhớ phát hành cả sw.js trong dist.
+
+Bảng theo chương trình sử dụng phiếu mới nhất của mỗi khách hàng trong kỳ cho từng chương trình. Mẫu số độ phủ là số khách được phân công trong bộ lọc. Tỷ lệ đạt tính trên khách đã chụp. Một khách có thể thuộc nhiều chương trình.

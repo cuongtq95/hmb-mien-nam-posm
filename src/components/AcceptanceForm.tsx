@@ -6,6 +6,9 @@ import { DealerCombobox } from './DealerCombobox';
 import { isValidVietnamPhone } from '../utils/format';
 
 interface AcceptanceFormProps {
+  progress:ReturnType<typeof useReports>;
+  product:string;
+  minimum:number;
   guide?:string;
   returning:boolean;
   demoMode:boolean;
@@ -33,7 +36,7 @@ interface AcceptanceFormProps {
 }
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
-  dealers, demoMode, guide, returning,
+  dealers, demoMode, progress, product, minimum, guide, returning,
   refreshing, catalogNotice,
   isLoadingDealers,
   dealerError,
@@ -54,7 +57,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   onDiscardPhotos,
   onContinue,
 }) => {
-  const progress=useReports()
+
   const current=selectedDealer && program && progress.rows?.find(r=>r.program===program && r.dealerCode===selectedDealer.code)
   const status=outcome(current?current.status:undefined)
   const [expanded,expand]=React.useState(!returning)
@@ -66,7 +69,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const canContinue = Boolean(programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
 
   return (
-    <section aria-labelledby="acceptance-heading" className="space-y-2 sm:space-y-4 max-sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <section aria-labelledby="acceptance-heading" className="space-y-2 sm:space-y-4 max-sm:pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h1
           id="acceptance-heading"
@@ -95,6 +98,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
           {programs.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
+        {program&&(product||minimum>1)&&<p className="mt-2 text-xs font-semibold text-red-800">{[product,minimum>1?'Tối thiểu '+minimum+' ảnh':''].filter(Boolean).join(' · ')}</p>}
         {guide&&<p className="mt-2 text-sm whitespace-pre-line text-stone-700"><strong>Yêu cầu chụp</strong> · {guide}</p>}
         {!isLoadingDealers && !dealerError && !programs.length && (
           <p role="status" className="mt-2 text-sm text-[#6B5E5E]">Chưa có chương trình. Vui lòng liên hệ quản lý.</p>
@@ -298,13 +302,13 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           <Info size={16} className="text-red-700"/>Quy định chụp &amp; GPS <span className="ml-auto">{expanded?'▴':'▾'}</span>
         </button>
         <div id="capture-rules" hidden={!expanded} className="text-sm text-stone-700 space-y-2 pb-3 max-w-[62ch]">
-          <p>Gửi 1 đến 3 ảnh rõ POSM và tên cửa hàng. Chụp thêm bảng hiệu nếu cần.</p>
+          <p>Gửi {minimum===3?3:minimum+' đến 3'} ảnh rõ POSM và tên cửa hàng. Chụp thêm bảng hiệu nếu cần.</p>
           <p>GPS ≤ 50 m được chụp ngay. Trên 50 đến 150 m, đợi 5 giây và chụp rõ bảng hiệu. Khi có mạng, Google Maps nhận tọa độ để ước tính địa chỉ.</p>
-          <p className="text-amber-900">Ai cũng có thể tra bằng SĐT TDV và xem ảnh, tên, SĐT, vị trí, địa chỉ và ghi chú in trên ảnh.</p>
+          <p className="text-amber-900">Ai cũng có thể tra bằng SĐT TDV và xem ảnh, tên, SĐT, vị trí, địa chỉ, ghi chú chung và ghi chú từng ảnh.</p>
         </div>
       </div>
-      <div className="space-y-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:bg-white max-sm:border-t max-sm:border-stone-200 max-sm:px-3 max-sm:pt-2 max-sm:pb-[max(.5rem,env(safe-area-inset-bottom))]">
-        <p className="text-center text-xs text-amber-900 font-medium">Ảnh và thông tin trên ảnh sẽ công khai khi gửi.</p>
+      <div className="space-y-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:bg-white max-sm:border-t max-sm:border-stone-200 max-sm:px-3 max-sm:pt-2 max-sm:pb-[max(.5rem,env(safe-area-inset-bottom))] max-sm:space-y-0">
+
         <button
           type="button"
           onClick={onContinue}

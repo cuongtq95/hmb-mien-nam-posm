@@ -68,7 +68,7 @@ function mergeSubmissions(remoteList: PosmSubmission[], localList: PosmSubmissio
   );
 }
 
-type Catalog = { guides?: {name:string;guide:string}[]; dealers: Dealer[]; programs: string[] };
+type Catalog = { guides?: {name:string;guide:string;kind?:string;brand?:string;minPhotos?:number}[]; dealers: Dealer[]; programs: string[] };
 const catalogKey = 'posm:catalog:v3:' + APPS_SCRIPT_URL;
 let pendingCatalog: Promise<Catalog> | undefined;
 
@@ -76,7 +76,7 @@ export function savedCatalog(): Catalog | null {
   if (isDemoMode()) return null;
   try {
     const saved = JSON.parse(localStorage.getItem(catalogKey) || 'null');
-    if (saved && Date.now() - saved.time < 86400000 &&
+    if (saved && (!navigator.onLine || Date.now() - saved.time < 86400000) &&
         Array.isArray(saved.dealers) && saved.dealers.every((d: Dealer) => typeof d?.code === 'string' && typeof d?.name === 'string') &&
         Array.isArray(saved.programs) && saved.programs.every((p: unknown) => typeof p === 'string')) return saved;
   } catch { /* Storage may be unavailable in private browsing. */ }
@@ -125,33 +125,34 @@ async function loadCatalog(refresh: boolean): Promise<Catalog> {
 }
 
 // No persistent copies of other users' images. Share one request per photo across dialogs.
-const images = new Map<string, { src: string; expires: number }>();
-const pendingImages = new Map<string, Promise<string>>();
+export type ReportPhoto = {src:string;note?:string;photoNote?:string}
+const images = new Map<string, ReportPhoto & {expires:number}>();
+const pendingImages = new Map<string, Promise<ReportPhoto>>();
 
 export function forgetPhoto(id: string, index: number) {
   images.delete(id + ':' + index);
 }
 
-export function fetchReportPhoto(id: string, index: number): Promise<string> {
+export function fetchReportPhoto(id: string, index: number): Promise<ReportPhoto> {
   const key = id + ':' + index;
   const cached = images.get(key);
   images.delete(key);
   if (cached && cached.expires > Date.now()) {
     images.set(key, cached);
-    return Promise.resolve(cached.src);
+    return Promise.resolve(cached);
   }
   const pending = pendingImages.get(key);
   if (pending) return pending;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 30000);
-  const task = downloadPhoto(id, index, controller.signal).then(src => {
-    images.set(key, { src, expires: Date.now() + 300000 });
+  const task = downloadPhoto(id, index, controller.signal).then(photo => {
+    images.set(key, { ...photo, expires: Date.now() + 300000 });
     let size = 0;
     for (const [k, entry] of [...images].reverse()) {
       size += entry.src.length;
       if (size > 10000000 || entry.expires <= Date.now()) images.delete(k);
     }
-    return src;
+    return photo;
   }).finally(() => {
     window.clearTimeout(timer);
     pendingImages.delete(key);
@@ -165,12 +166,12 @@ export async function fetchPreviews(ids: string[]): Promise<{ id: string; thumbs
   return result.items;
 }
 
-async function downloadPhoto(id: string, index: number, signal: AbortSignal): Promise<string> {
+async function downloadPhoto(id: string, index: number, signal: AbortSignal): Promise<ReportPhoto> {
   const result = await request({ action: 'publicPhoto', id, index }, signal);
   if (typeof result.jpeg !== 'string' || !result.jpeg.startsWith('/9j/')) {
     throw new Error('Ảnh không hợp lệ.');
   }
-  return 'data:image/jpeg;base64,' + result.jpeg;
+  return {src:'data:image/jpeg;base64,' + result.jpeg, note:result.note, photoNote:result.photoNote};
 }
 
 type PublicRow = Pick<PosmSubmission, 'id' | 'dealerCode' | 'dealerName' | 'program' | 'status' | 'photoCount'> & {

@@ -30,7 +30,7 @@ import {
   saveTdvProfile,
 } from './services/localStorageDb';
 
-import { Session, useReports, outcome } from './components/Field';
+import { Session, useReports, latest, outcome } from './components/Field';
 const Management = lazy(() => import('./components/Management').then(m=>({default:m.Management})));
 const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
 
@@ -59,9 +59,16 @@ export function App() {
     const timer=setTimeout(()=>setSession(undefined),Math.max(0,session.expiresAt-Date.now()))
     return ()=>clearTimeout(timer)
   },[session])
-  const reports=useReports(session,()=>setSession(undefined),!!session)
+  const progress=useReports()
+  const admin=useReports(session,()=>setSession(undefined),!!session)
+  const reports={...admin,onSaved:(...args:Parameters<typeof admin.onSaved>)=>{
+    admin.onSaved(...args)
+    progress.onSaved(...args)
+  }}
   const pending=reports.rows?.filter(r=>outcome(r.status)==='Chờ duyệt').length
   const [program, setProgram] = useState('');
+  const config=guides.find(g=>g.name===program)
+  const minimum=config?.minPhotos||1
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [catalogNotice,setCatalogNotice] = useState('');
   const [manualRefresh, setManualRefresh] = useState(false);
@@ -123,6 +130,9 @@ export function App() {
 
   useEffect(() => {
     loadDealers();
+    const reloadCatalog=()=>void loadDealers()
+    window.addEventListener('online',reloadCatalog)
+    return ()=>window.removeEventListener('online',reloadCatalog)
   }, [loadDealers]);
 
   // Persist TDV name/phone convenience defaults
@@ -245,6 +255,7 @@ export function App() {
   };
 
   const handleSubmitReport = async () => {
+    if(capturedPhotos.length<minimum)return;
     if (sending.current || !identity || !program || !selectedDealer || capturedPhotos.length === 0) return;
     if (!demoMode && !navigator.onLine) {
       setSubmitError('Chưa có mạng. Hãy gửi lại khi có kết nối.');
@@ -268,6 +279,8 @@ export function App() {
       setRestored(false);
       setDraftError('');
       setLastSubmitted(submission);
+      progress.reload()
+      if(session)admin.reload()
       // Keep the selected program for the next stop.
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
@@ -276,7 +289,10 @@ export function App() {
     } catch (err) {
       const message = err instanceof Error && !(err instanceof TypeError) && err.name !== 'TimeoutError'
         ? err.message : 'Chưa nhận được xác nhận từ máy chủ.';
-      setSubmitError(message + ' Kiểm tra mạng và gửi lại với cùng mã phiếu.');
+      if(message.includes('tối thiểu')){
+        setSubmitError(message)
+        void loadDealers(true)
+      }else setSubmitError(message + ' Kiểm tra mạng và gửi lại với cùng mã phiếu.');
     } finally {
       sending.current = false;
       setIsSubmitting(false);
@@ -332,6 +348,12 @@ export function App() {
     cameraScroll.current = null;
   }, [captureStage]);
   if (!hydrated) return <p role="status" className="p-5 text-center">Đang mở phiên nghiệm thu…</p>;
+  const routeMap=lastSubmitted&&progress.rows?latest(progress.rows.filter(r=>r.program===program)):null
+  const stops=routeMap&&selectedDealer?.repCode&&!progress.error?dealers.flatMap(d=>{
+    if(d.region!==selectedDealer.region||d.repCode!==selectedDealer.repCode||d.code===selectedDealer.code)return []
+    const label=outcome(routeMap.get(d.code)?.status)
+    return label==='Chưa chụp'||label==='Cần chụp lại'?[{d,label}]:[]
+  }).sort((a,b)=>Number(b.label==='Cần chụp lại')-Number(a.label==='Cần chụp lại')).slice(0,3):[]
   const camera = activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer ? (
         <CameraCapture
           dealer={selectedDealer}
@@ -359,7 +381,7 @@ export function App() {
   return (<>
     {camera}
     <div style={camera ? {display:"none"} : undefined} className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
-      <Header
+      <Header online={online}
         demoMode={demoMode}
         onOpenHistory={() => setIsHistoryOpen(true)}
       />
@@ -372,9 +394,9 @@ export function App() {
           className="flex items-center gap-1 border-b border-[#EAE0E0]"
         >
           {([['nghiem-thu','Chụp ảnh'],['tra-cuu','Tra cứu'],['duyet','Duyệt'],['dashboard','Tiến độ']] as const).map(([key,label])=>
-            <button type="button" role="tab" key={key} aria-selected={activeTab===key}
+            <button type="button" role="tab" key={key} aria-description={key==='duyet'&&session&&pending!=null?pending+' phiếu chờ duyệt':undefined} aria-selected={activeTab===key}
               className={'flex-1 sm:flex-none px-0.5 sm:px-5 max-[375px]:text-xs whitespace-nowrap py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
-              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}{key==='duyet'&&session&&pending!=null&&<span aria-hidden="true" className="ml-1 text-xs">({pending})</span>}</button>)}
+              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}{key==='duyet'&&session&&pending!=null&&<span aria-hidden="true" className="ml-1 inline-block rounded-full bg-red-700 px-1.5 text-xs text-white tabular-nums">({pending})</span>}</button>)}
         </div>
       </nav>
 
@@ -405,7 +427,8 @@ export function App() {
             program={program}
             period={period}
             programs={programs}
-            guide={guides.find(g=>g.name===program)?.guide}
+            progress={progress} guide={config?.guide} minimum={minimum}
+            product={[config?.kind,config?.brand].filter(Boolean).join(' · ')}
             returning={!!lastSubmitted||localHistory.length>0}
             onChangeProgram={setProgram}
             onSelectDealer={changeDealer}
@@ -420,7 +443,7 @@ export function App() {
         )}
 
         {activeTab === 'nghiem-thu' && captureStage === 'review' && selectedDealer && (
-          <PhotoReviewScreen
+          <PhotoReviewScreen minimum={minimum}
             dealer={selectedDealer}
             tdvName={tdvName}
             tdvPhone={tdvPhone}
@@ -439,7 +462,7 @@ export function App() {
         )}
 
         {activeTab === 'nghiem-thu' && captureStage === 'success' && lastSubmitted && (
-          <SubmitSuccessScreen
+          <SubmitSuccessScreen stops={stops} onNext={d=>{setLastSubmitted(null);changeDealer(d)}}
             submission={lastSubmitted}
             onGoToLookup={() => handleJumpToDealerLookup(lastSubmitted)}
             onStartNew={() => {
@@ -454,7 +477,7 @@ export function App() {
 
         {lookupMounted && <Activity mode={activeTab==='tra-cuu'?'visible':'hidden'}>
           <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
-            <LookupView retake={retake}
+            <LookupView progress={progress} retake={retake}
               loadingCatalog={isLoadingDealers}
               key={historyJump}
               programs={programs}

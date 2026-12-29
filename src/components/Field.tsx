@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Dealer, PosmSubmission } from '../types/posm'
 import { isDemoMode, PosmApiError, request } from '../services/posmApi'
 import { formatDateTimeVN, normalizeText } from '../utils/format'
@@ -64,6 +64,9 @@ export function useReports(session?:Session,expired?:()=>void,enabled=true) {
   const [rows,setRows]=useState<Report[]|null>(()=>isDemoMode()?[]:null)
   const [error,setError]=useState('')
   const [version,refresh]=useState(0)
+  const revision=useRef(0)
+  const deferred=useRef<number|undefined>(undefined)
+  useEffect(()=>()=>{window.clearTimeout(deferred.current);deferred.current=undefined},[session])
   useEffect(()=>{
     if(!enabled)setRows(null)
     if(!enabled)return
@@ -71,11 +74,12 @@ export function useReports(session?:Session,expired?:()=>void,enabled=true) {
     let active=true, busy=false
     const previews=new Map<string,string[]>()
     const poll=async()=>{
-      if(document.hidden || busy || !navigator.onLine) return
+      if(document.hidden || busy || !navigator.onLine || deferred.current!==undefined) return
+      const start=revision.current
       busy=true
       try {
         const res=await request(session?{action:'adminRows',token:session.token,known:[...previews.keys()]}:{action:'progress'},AbortSignal.timeout(30000))
-        if(active){
+        if(active&&start===revision.current){
           const next=res.items.map((r:Report)=>({
             ...r,photos:[],period:r.period||'',thumbs:r.thumbs??previews.get(r.id)
           }))
@@ -91,17 +95,24 @@ export function useReports(session?:Session,expired?:()=>void,enabled=true) {
         }
       }finally{busy=false}
     }
-    void poll()
+    const initial=window.setTimeout(poll,0)
     const timer=window.setInterval(poll,45000)
     window.addEventListener('online',poll)
     document.addEventListener('visibilitychange',poll)
-    return ()=>{active=false;clearInterval(timer);window.removeEventListener('online',poll);document.removeEventListener('visibilitychange',poll)}
+    return ()=>{active=false;clearTimeout(initial);clearInterval(timer);window.removeEventListener('online',poll);document.removeEventListener('visibilitychange',poll)}
   },[session,version,enabled])
   function onSaved(id:string,status:Report['status'],reviewNote:string){
     setRows(prev=>prev?.map(r=>r.id===id?{...r,status,reviewNote}:r)??null)
+    revision.current++
+    window.clearTimeout(deferred.current)
+    deferred.current=window.setTimeout(()=>{deferred.current=undefined;refresh(n=>n+1)},2500)
+  }
+  function reload(){
+    window.clearTimeout(deferred.current)
+    deferred.current=undefined
     refresh(n=>n+1)
   }
-  return {rows,error,reload:()=>refresh(n=>n+1),onSaved}
+  return {rows,error,reload,onSaved}
 }
 
 export function latest(rows:Report[]){
@@ -131,10 +142,6 @@ export function Stats({data}:{data:ReturnType<typeof counts>}){
 }
 
 type Props={dealers:Dealer[];loadingCatalog?:boolean;onRepChange?:(name:string)=>void;program:string;onSelect?:(d:Dealer)=>void;open?:Open;retake?:Retake}
-export function Field(props:Props){
-  const progress=useReports()
-  return <DealerList {...props} progress={progress}/>
-}
 export function DealerList({dealers,loadingCatalog,onRepChange,program,onSelect,progress,open,retake}:Props&{progress:ReturnType<typeof useReports>}){
   const {area,rep,controls,regional,reps}=useTeam(dealers,onSelect?'posm:captureTeam':'posm:lookupTeam',false,onRepChange)
   const [query,setQuery]=useState('')

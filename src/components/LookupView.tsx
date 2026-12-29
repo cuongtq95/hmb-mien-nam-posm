@@ -1,5 +1,5 @@
 import { ReportHeading } from './ReportHeading';
-import {Field,Followup,newerSubmissions,Retake,outcome} from './Field';
+import {DealerList,useReports,Followup,newerSubmissions,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -40,6 +40,7 @@ function photoMonths(item: PosmSubmission) {
 }
 
 interface LookupViewProps {
+  progress:ReturnType<typeof useReports>;
   retake:Retake;
   loadingCatalog?: boolean;
   programs: string[];
@@ -77,7 +78,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   initialPhone = '',
   onLookupByDealer,
   onLookupByPhone,
-  retake, onRetakeForDealer,
+  progress,retake, onRetakeForDealer,
   onPreviewSubmissionPhotos,
 }) => {
   const [mode, setMode] = useState<LookupMode|'rep'>(initialMode);
@@ -399,7 +400,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
           </select>
         </div>}
       </div>
-      {mode==='rep'&&<Field dealers={dealers} program={program} loadingCatalog={loadingCatalog} open={onPreviewSubmissionPhotos} retake={retake}/>}
+      {mode==='rep'&&<DealerList progress={progress} dealers={dealers} program={program} loadingCatalog={loadingCatalog} open={onPreviewSubmissionPhotos} retake={retake}/>}
 
       {/* MODE 1: BY DEALER */}
       {mode === 'dealer' && (

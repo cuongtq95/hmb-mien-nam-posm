@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, X, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
 import { loadPhotoDataUrl } from '../services/localStorageDb';
-import { fetchReportPhoto, forgetPhoto, isDemoMode } from '../services/posmApi';
+import { type ReportPhoto, fetchReportPhoto, forgetPhoto, isDemoMode } from '../services/posmApi';
 
 interface PhotoLightboxModalProps {
   submission: PosmSubmission | null;
@@ -18,11 +18,12 @@ export function PhotoLightboxModal({ submission, startIndex, onClose, children }
 
 function Gallery({ item, startIndex, onClose, children }: { children?:React.ReactNode; item: PosmSubmission; startIndex: number; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const cache = useRef(new Map<number, string>());
+  const cache = useRef(new Map<number, ReportPhoto>());
   const [index, setIndex] = useState(startIndex);
   const [zoom, setZoom] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [src, setSrc] = useState('');
+  const [loaded, setLoaded] = useState<ReportPhoto>()
+  const src=loaded?.src||''
   const [error, setError] = useState(false);
   const dealerName = item.dealerName.replace(/\s*\(demo\)\s*$/i, '').trim();
   const subtitle = [...new Set([item.program, item.period]
@@ -31,6 +32,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
   const touch=useRef<{x:number;y:number}|null>(null)
   const lastSwipe=useRef(0)
   const photo = item.photos[index];
+  const info=[loaded?.note||item.note||('warning' in item?String(item.warning||''):''), (loaded?.photoNote||photo?.note) && 'Ảnh '+(index+1)+' · '+(loaded?.photoNote||photo?.note)].filter(Boolean).join(' · ')
   const count = Math.min(3, item.photoCount);
 
   useEffect(() => {
@@ -51,16 +53,16 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
       if (cached) return cached;
       if (photo?.localKey) {
         const data = await loadPhotoDataUrl(photo.localKey).catch(() => null);
-        if (data) return data;
+        if (data) return {src:data};
       }
-      if (photo?.url) return photo.url;
+      if (photo?.url) return {src:photo.url};
       if (item.isLocalOnly || isDemoMode()) throw new Error('Ảnh không có trên máy.');
       return fetchReportPhoto(item.id, index);
     }
     load().then(data => {
       if (!active) return;
       cache.current.set(index, data);
-      setSrc(data);
+      setLoaded(data);
     }).catch(() => {
       if (active) setError(true);
     });
@@ -73,7 +75,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
     if (next < 0 || next >= count || next === index) return;
     setZoom(false);
     setError(false);
-    setSrc('');
+    setLoaded(undefined);
     setIndex(next);
   };
 
@@ -102,6 +104,10 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
           <button type="button" aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
+        {info&&<details key={index} className="px-3 pb-2 text-xs text-stone-700 shrink-0 max-h-[16dvh] overflow-auto">
+          <summary className="cursor-pointer truncate text-red-800" title={info}>ⓘ {info}</summary>
+          <p className="whitespace-pre-wrap break-words pt-1">{info}</p>
+        </details>}
         <div onTouchStart={e=>{
           const p=e.touches[0]
           touch.current=!zoom&&e.touches.length===1?{x:p.clientX,y:p.clientY}:null
@@ -122,7 +128,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
                 forgetPhoto(item.id, index);
                 cache.current.delete(index);
                 setError(false);
-                setSrc('');
+                setLoaded(undefined);
                 setRetry(v => v + 1);
               }}>Thử lại</button>
             </div>
@@ -156,7 +162,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
           <button type="button" className="p-3 text-red-700 disabled:opacity-30" disabled={index + 1 >= count} onClick={() => select(index + 1)}>Ảnh sau</button>
         </div>
         {children&&<div className="shrink-0 max-h-[38dvh] has-[textarea]:max-h-[54dvh] overflow-y-auto overscroll-contain scroll-pb-16 px-3 pb-3 space-y-2 text-sm">{children}</div>}
-        {photo?.note && <p className="px-4 pb-3 text-sm max-h-20 overflow-auto break-words">{photo.note}</p>}
+
       </div>
     </dialog>
   );

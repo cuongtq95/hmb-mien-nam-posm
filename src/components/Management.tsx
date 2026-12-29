@@ -53,14 +53,14 @@ function Review({row,customer,open,...tools}:ReviewTools & {open?:(index:number,
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>Duyệt cả phiếu · {row.photoCount} ảnh</span><Badge status={row.status}/>
       </div>
-      {warning&&<p className="text-balance text-amber-800">{warning}</p>}
+
       {row.reviewNote&&<p>{row.reviewNote}</p>}
       <Decision row={row} {...tools} onSaved={(...args)=>{preview(null);tools.onSaved(...args)}}/>
     </PhotoLightboxModal>}
   </article>
 }
 
-function Decision({row,session,expired,onSaved,onNext}:ReviewTools & {row:Report;onNext?:()=>void}){
+function Decision({row,session,expired,onSaved,onNext,close}:ReviewTools & {row:Report;onNext?:()=>void;close?:()=>void}){
   const [reason,setReason]=useState('')
   const [reject,toggle]=useState(false)
   const [busy,wait]=useState(false)
@@ -73,7 +73,8 @@ function Decision({row,session,expired,onSaved,onNext}:ReviewTools & {row:Report
     try {
       const result=await request({action:'review',id:row.id,decision,reason,expected:row.status,previous:row.reviewNote,token:session.token},AbortSignal.timeout(30000))
       onSaved(row.id,result.status,result.reviewNote??'')
-      if(advance)onNext?.()
+      if(advance&&onNext)onNext()
+      else close?.()
     }catch(e){
       if(e instanceof PosmApiError&&e.expired)expired()
       else show(e instanceof Error?e.message:'Chưa cập nhật.')
@@ -133,6 +134,8 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
   useEffect(()=>preview(null),[dashboard,area,program,mode,date,repKey])
   const [status,choose]=useState('Chờ duyệt')
   const [limit,more]=useState(24)
+  const [search,setSearch]=useState('')
+  const needle=normalizeText(search.trim())
   const all=session.role==='Trade Marketing'
   const allowed=all?regions:[session.role]
   const scope=dealers.filter(d=>allowed.includes(d.region))
@@ -146,7 +149,17 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
   const customersByCode=new Map(team.map(d=>[d.code,d]))
   const assigned=new Map(team.map(d=>[d.code,d.region]))
   const map=latest(visible.filter(r=>assigned.get(r.dealerCode)===r.region))
-  const queue=visible.filter(r=>(!status||outcome(r.status)===status)&&
+  const byProgram=new Map<string,Map<string,Report>>()
+  if(dashboard&&!program&&!detail){
+    for(const name of programs)byProgram.set(name,new Map())
+    for(const r of visible){
+      if(!r.program||assigned.get(r.dealerCode)!==r.region)continue
+      const group=byProgram.get(r.program)??new Map<string,Report>()
+      if(!group.has(r.dealerCode))group.set(r.dealerCode,r)
+      byProgram.set(r.program,group)
+    }
+  }
+  const queue=visible.filter(r=>(!needle||normalizeText([r.dealerName,r.dealerCode,r.id].join(' ')).includes(needle))&&(!status||outcome(r.status)===status)&&
     (!selected||(r.region===selected.region&&r.repCode===selected.repCode)))
   const current=queue.find(r=>r.id===gallery?.id)
   const next=current&&queue.slice(queue.indexOf(current)+1).find(r=>r.status==='Chờ duyệt')
@@ -181,12 +194,13 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
         {mode&&<label className="text-xs font-semibold text-stone-600 min-w-0">Ngày trong kỳ<input type="date" className="mt-1 w-full min-w-0 h-11 border border-stone-200 bg-white rounded-xl px-2 text-sm font-normal text-stone-900" value={date} onChange={e=>setDate(e.target.value)}/></label>}
         {!dashboard&&<div className={mode ? 'min-w-0 max-sm:col-span-full' : 'min-w-0'}><Select title="Trạng thái" values={['Chờ duyệt','Đạt','Cần chụp lại']} value={status} onChange={choose}/></div>}
       </div>
+      {!dashboard&&<input aria-label="Tìm phiếu duyệt" type="search" value={search} placeholder="Tên đại lý, mã KH hoặc mã phiếu" onChange={e=>{setSearch(e.target.value);more(24)}} className="w-full border border-[#DFD5D5] rounded-xl px-3 min-h-11 text-sm"/>}
       {error&&<p role="alert">{error}</p>}
     </div>
     {notice&&<div role="status" className="sticky top-[76px] z-20 flex justify-between items-center gap-2 shadow-sm rounded-xl bg-emerald-50 px-3 text-sm text-emerald-900">
       <span className="break-all">{notice}</span><button type="button" className="min-h-11 shrink-0" onClick={()=>announce('')}>Đóng</button>
     </div>}
-    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{caption,detail,show,team,map,allowed:region?[region]:allowed,scope,filtered,ranking,tools,rep:selected?.repCode}}/>:<>
+    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard byProgram={byProgram} key={area} {...{caption,detail,show,team,map,allowed:region?[region]:allowed,scope,filtered,ranking,tools,rep:selected?.repCode}}/>:<>
       <h2 className="font-bold">Duyệt ảnh · {queue.length} phiếu</h2>
       <div className="grid sm:grid-cols-2 gap-3 items-start">
         {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={customersByCode.get(row.dealerCode)} open={(index,thumbs)=>preview({id:row.id,index,thumbs})} {...tools}/>)}
@@ -195,9 +209,9 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
         <div className="flex justify-between text-xs"><span>Duyệt cả phiếu · {current.photoCount} ảnh</span><Badge status={current.status}/></div>
         <p className="text-xs text-muted">{current.program} · {current.id}</p>
         <p className="hidden sm:block text-xs text-muted">← → Chuyển ảnh · D Duyệt đạt · T Mở lý do từ chối</p>
-        {current.warning&&<p className="text-amber-800 text-balance">{current.warning}</p>}
+
         {current.reviewNote&&<p>{current.reviewNote}</p>}
-        <Decision key={current.id} row={current} {...tools} onSaved={(...args)=>{preview(null);tools.onSaved(...args)}}
+        <Decision key={current.id} row={current} {...tools} close={()=>preview(null)}
           onNext={next?()=>preview({id:next.id,index:0}):undefined}/>
       </PhotoLightboxModal>}
       {limit<queue.length&&<button type="button" className={action} onClick={()=>more(limit+24)}>Xem thêm</button>}
@@ -205,7 +219,8 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
   </section>
 }
 
-function Dashboard({caption,detail,show,team,map,allowed,scope,filtered,ranking,tools,rep}:{
+function Dashboard({byProgram,caption,detail,show,team,map,allowed,scope,filtered,ranking,tools,rep}:{
+  byProgram:Map<string,Map<string,Report>>
   caption:string;detail:Drill|null;show:(target:Drill|null)=>void;rep?:string
   tools:ReviewTools
   team:Dealer[];map:Map<string,Report>;allowed:string[];scope:Dealer[];filtered:Report[]
@@ -229,6 +244,20 @@ function Dashboard({caption,detail,show,team,map,allowed,scope,filtered,ranking,
     <Stats data={counts(team,map)}/>
     <ExportTools caption={[caption,allowed.length===1&&allowed[0],rep].filter(Boolean).join(' · ')} list={team.map(d=>({d,current:map.get(d.code)}))}/>
     <div className={panel}>
+      {byProgram.size>0&&<section className="space-y-2 pb-3 border-b border-stone-200">
+        <h2 className="font-bold">Theo chương trình</h2>
+        <p className="text-xs text-stone-600">Độ phủ tính trên tổng khách phụ trách. Tỷ lệ đạt tính trên khách đã chụp.</p>
+        {[...byProgram].map(([name,m])=>{
+          const c=counts(team,m)
+          return <div key={name} className="rounded-xl bg-stone-50 p-3 text-sm break-words">
+            <strong>{name}</strong>
+            <div className="flex flex-wrap justify-between gap-1 mt-1 text-xs font-semibold">
+              <span>Độ phủ {c.coverage}% ({c.done}/{c.total})</span>
+              <span className="text-emerald-800">Đạt {c.done?c.approved+'% ('+c.pass+'/'+c.done+')':'chưa có ảnh'}</span>
+            </div>
+          </div>
+        })}
+      </section>}
       <h2 className="font-bold">So sánh khu vực</h2>
       <p className="text-xs text-stone-600">Chọn khu vực hoặc TDV để xem khách hàng và duyệt ảnh. Tuần bắt đầu từ thứ Hai theo giờ Việt Nam.</p>
       {allowed.map(region=>{
