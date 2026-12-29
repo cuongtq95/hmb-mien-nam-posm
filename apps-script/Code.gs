@@ -1,77 +1,6 @@
 const SHEET_ID = 'YOUR_SPREADSHEET_ID';
 const PHOTO_FOLDER = 'YOUR_PRIVATE_FOLDER_ID';
 
-// Private rolling index for 48 recent JPEGs. Drive remains authoritative.
-// Slot keys are bounded even when concurrent uploads overlap.
-function rememberPreview(id,data) {
-  if (!id || !previewJpeg(data)) return;
-  try {
-    const store = PropertiesService.getScriptProperties();
-    const slot = (Number(store.getProperty('thumbCursor')) || 0) % 48;
-    store.setProperties({['thumbSlot'+slot]:JSON.stringify([id,data]),thumbCursor:String((slot+1)%48)});
-  } catch (_) { /* optional accelerator */ }
-}
-
-function primeAdminPreviews() {
-  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName('NghiemThu');
-  const c = reportColumns(sheet);
-  const n = sheet.getLastRow()-1;
-  if (!n) return;
-  const slots = {};
-  let count = 0;
-  for (const [raw] of sheet.getRange(2,c.LinkAnhJSON+1,n,1).getValues().reverse()) {
-    if (count===48) break;
-    for (const p of previewRefs(raw)) {
-      if (count===48) break;
-      if (!p.preview) continue;
-      const src = loadPreview(p);
-      if (src) slots['thumbSlot'+count++] = JSON.stringify([p.preview,src]);
-    }
-  }
-  slots.thumbCursor = '0';
-  PropertiesService.getScriptProperties().setProperties(slots);
-  console.log('Indexed thumbnails: '+count);
-}
-
-function previewRefs(raw) {
-  try { return JSON.parse(raw).slice(0,3).filter(p=>p && typeof p==='object'); }
-  catch (_) { return []; }
-}
-
-function inlineAdminPreviews(items,links,known) {
-  const skip = new Set(Array.isArray(known) ? known.slice(0,120) : []);
-  const refs = new Map();
-  const keys = new Set();
-  for (const row of items.slice(0,120)) {
-    if (skip.has(row.id)) continue;
-    const photos = previewRefs(links.get(row));
-    if (!photos.length || photos.length!==row.photoCount) continue;
-    refs.set(row,photos);
-    photos.forEach(p=>{if(p.preview) keys.add('preview:'+p.preview);});
-  }
-  if (!refs.size) return;
-  const hits = keys.size ? CacheService.getScriptCache().getAll([...keys]) : {};
-  if ([...keys].some(k=>!hits[k])) {
-    const props = PropertiesService.getScriptProperties().getProperties();
-    for (let i=0;i<48;i++) {
-      const value = props['thumbSlot'+i];
-      if (!value) continue;
-      const [id,data] = JSON.parse(value);
-      const key = 'preview:'+id;
-      if (keys.has(key)) hits[key] = data;
-    }
-  }
-  let budget = 320000;
-  for (const [row,photos] of refs) {
-    const thumbs = photos.map(p=>previewJpeg(p.preview ? hits['preview:'+p.preview] : p.thumb));
-    const size = thumbs.join('').length;
-    if (size<=budget && thumbs.every(Boolean)) {
-      row.thumbs = thumbs;
-      budget -= size;
-    }
-  }
-}
-
 function setupPOSM() {
   const db = SpreadsheetApp.openById(SHEET_ID);
   if (DriveApp.getFolderById(PHOTO_FOLDER).getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Kiểm tra quyền riêng tư thư mục');
@@ -171,19 +100,19 @@ function doPost(e) {
     }
     if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode, '', b.offset);
     if (b.action === 'dealers' || b.action === 'submit') {
-      const {programs, dealers,config=[]} = catalog(db, b.action === 'submit' || b.refresh === true);
+      const {programs, dealers} = catalog(db, b.action === 'submit' || b.refresh === true);
       if (b.action === 'submit' && !programs.includes(b.program)) {
         return reply({ok:false,error:'Chương trình không còn trong danh sách. Vui lòng tải lại danh sách.'});
       }
-      if (b.action === 'dealers') return reply({ok:true,programs,guides:config,dealers:dealers.map(d => ({...d,address:''}))});
+      if (b.action === 'dealers') return reply({ok:true,programs,dealers:dealers.map(d => ({...d,address:''}))});
       const matches = dealers.filter(d=>d.code===b.dealerCode);
       const d = matches[0];
       if (matches.length!==1 || d.name!==b.dealerName || !REGIONS.includes(d.region) || !d.repCode || !d.repName ||
           b.repCode!==d.repCode || b.region!==d.region || b.tdvName!==d.repName) {
         return reply({ok:false,error:'Phân công đã thay đổi. Tải lại danh sách và kiểm tra TDV.'});
       }
-      if ((b.kind && !TYPES.includes(b.kind)) || (b.brand && !BRANDS.includes(b.brand))) return reply({ok:false,error:'Thông tin POSM không hợp lệ.'});
-      return submitReport(sheet,b,d,config.find(p=>p.name===b.program));
+      if (!TYPES.includes(b.kind) || !BRANDS.includes(b.brand)) return reply({ok:false,error:'Chọn loại POSM và nhãn hàng.'});
+      return submitReport(sheet,b,d);
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
     const wanted = new Map(b.receipts.map(r => [r.id,r.receipt]));
@@ -206,7 +135,7 @@ function doPost(e) {
 // Cache chunks fit below the 100 KB per-key limit even for Vietnamese text.
 function catalog(db, refresh) {
   const cache = CacheService.getScriptCache();
-  const key = 'catalog-v4:' + SHEET_ID;
+  const key = 'catalog-v2:' + SHEET_ID;
   if (!refresh) {
     const saved = cache.get(key);
     if (saved) {
@@ -215,20 +144,12 @@ function catalog(db, refresh) {
       if (keys.every(k => parts[k])) return JSON.parse(keys.map(k => parts[k]).join(''));
     }
   }
-  const table = db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues();
-  const names = new Map();
-  for (const row of table.slice(1)) {
-    const [name,guide='',kind='',brand=''] = row.map(v=>v.trim());
-    if (!name || names.has(name)) continue;
-    names.set(name,{name,guide:guide.startsWith('Mỗi dòng cột A là một chương trình công khai.')?'':guide,
-      minPhotos:table[0][4]==='SoAnhToiThieu' && /^[123]$/.test(row[4]?.trim()) ? Number(row[4]) : 1,
-      kind:table[0][2]==='LoaiPOSM'?kind:'',brand:table[0][3]==='NhanHang'?brand:''});
-  }
-  const programs = [...names.keys()], config = [...names.values()];
+  const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
+    .slice(1).map(row => row[0].trim()).filter(Boolean))];
   const dealers = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
     .map(row => row.map(v => v.trim())).filter(r => r[0] && r[1])
     .map(([code,name,province,district,region,address,repCode,repName]) => ({code,name,province,district,region,address,repCode,repName}));
-  const data = {programs,dealers,config};
+  const data = {programs,dealers};
   const chunks = JSON.stringify(data).match(/.{1,23000}/gu);
   if (chunks && chunks.length < 200) {
     const version = Utilities.getUuid();
@@ -325,11 +246,7 @@ function gpsReview(photos) {
   return flags.length ? '⚠ GPS: '+flags.join(', ')+' — Đối chiếu bảng hiệu. ' : '';
 }
 
-function submitReport(sheet,b,d,config) {
-  if (Array.isArray(b.photos) && b.photos.length < (config?.minPhotos || 1)) {
-    return reply({ok:false,error:'Chương trình yêu cầu tối thiểu '+config.minPhotos+' ảnh. Vui lòng chụp thêm.'});
-  }
-  const kind=config?.kind||b.kind, brand=config?.brand||b.brand;
+function submitReport(sheet,b,d) {
   if (!d || typeof b.id !== 'string' || typeof b.tdvPhone !== 'string' || !/^HMB-\d{8}-\d{6}-[A-Z0-9]{4}$/.test(b.id) || !/^0[35789]\d{8}$/.test(b.tdvPhone) ||
       !b.tdvName.trim() || !Array.isArray(b.photos) || b.photos.length < 1 || b.photos.length > 3) {
     return reply({ok:false,error:'Kiểm tra đại lý, TDV và ảnh chụp.'});
@@ -368,7 +285,7 @@ function submitReport(sheet,b,d,config) {
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
       ThangChup:safe([...new Set(months)].sort().map(m => m.slice(5)+'/'+m.slice(0,4)).join(' · ')),
-      Region:safe(d.region),Rep:safe(d.repCode),Kind:kind?safe(kind):'',Brand:brand?safe(brand):'',Reviewer:'',Reviewed:'',
+      Region:safe(d.region),Rep:safe(d.repCode),Kind:safe(b.kind),Brand:safe(b.brand),Reviewer:'',Reviewed:'',
       MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(gpsReview(b.photos)+String(b.note||'')),
@@ -492,8 +409,7 @@ function publicPhoto(sheet, b) {
   const cell = sheet.getRange(1,c.MaPhieu+1,sheet.getLastRow(),1)
     .createTextFinder(b.id).matchEntireCell(true).matchCase(true).findNext();
   if (!cell) return missing();
-  const row = sheet.getRange(cell.getRow(),1,1,sheet.getLastColumn()).getValues()[0];
-  const refs = JSON.parse(row[c.LinkAnhJSON] || '[]');
+  const refs = JSON.parse(sheet.getRange(cell.getRow(),c.LinkAnhJSON+1).getValue() || '[]');
   const ref = refs[b.index];
   if (!ref || !ref.id) return missing();
   const file = DriveApp.getFileById(ref.id);
@@ -506,7 +422,7 @@ function publicPhoto(sheet, b) {
     node = parents.next();
     if (node.isTrashed()) return missing();
     if (node.getId() === PHOTO_FOLDER) {
-      return reply({ok:true,note:String(row[c.GhiChu]||''),photoNote:String(ref.note||''),jpeg:Utilities.base64Encode(file.getBlob().getBytes())});
+      return reply({ok:true,jpeg:Utilities.base64Encode(file.getBlob().getBytes())});
     }
   }
   return missing();
@@ -577,7 +493,6 @@ function savePreview(data,id,files) {
   const image = dir.createFile(Utilities.newBlob(Utilities.base64Decode(data),'image/jpeg',id+'.thumb.jpg'));
   files.push(image);
   CacheService.getScriptCache().put('preview:'+image.getId(),data,21600);
-  rememberPreview(image.getId(),data);
   return image.getId();
 }
 
@@ -639,12 +554,10 @@ function management(sheet,b) {
   if (b.action==='logout') { cache.remove(key); return reply({ok:true}); }
   const [role,hash] = JSON.parse(cache.get(key)||'[]');
   if (!role || !adminHashes(b.action==='review').some(([r,k])=>r===role && hash===k)) return denied();
-  if (b.action==='adminRows') return tracking(sheet,role,b.known);
+  if (b.action==='adminRows') return tracking(sheet,role);
   if (b.action!=='review' || typeof b.id!=='string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id)) return denied();
   const reason = String(b.reason||'').trim().slice(0,500);
-  const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='verify' ? 'Đã đối chiếu bảng hiệu' :
-    b.decision==='supplement' && reason ? 'Cần bổ sung' :
-    b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
+  const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
   if (!status) return reply({ok:false,error:'Chọn hoặc nhập lý do từ chối.'});
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -656,8 +569,7 @@ function management(sheet,b) {
     const r = sheet.getRange(n,1,1,sheet.getLastColumn()).getDisplayValues()[0];
     if (r[c.MaPhieu]!==b.id || (role!==TRADE && r[c.Region]!==role)) return reply({ok:false,error:'Ngoài phạm vi duyệt.'});
     if (r[c.TrangThai]!==b.expected || r[c.PhanHoiDuyet]!==b.previous) return reply({ok:false,error:'Phiếu vừa thay đổi. Tải lại trước khi duyệt.'});
-    if (b.decision==='verify' && !r[c.GhiChu].startsWith('⚠ GPS')) return reply({ok:false,error:'Phiếu không có cảnh báo GPS.'});
-    const note = ['reject','supplement'].includes(b.decision) ? reason : '';
+    const note = status==='Đã duyệt' ? '' : reason;
     sheet.getRange(n,c.PhanHoiDuyet+1).setValue(note ? "'"+note : '');
     sheet.getRange(n,c.Reviewer+1).setValue(role);
     sheet.getRange(n,c.Reviewed+1).setValue(new Date().toISOString());
@@ -667,8 +579,7 @@ function management(sheet,b) {
   } finally { lock.releaseLock(); }
 }
 
-function tracking(sheet,role,known) {
-  const links = new Map();
+function tracking(sheet,role) {
   const c = reportColumns(sheet);
   const items = [];
   for (const r of sheet.getDataRange().getDisplayValues().slice(1)) {
@@ -678,13 +589,9 @@ function tracking(sheet,role,known) {
       region:r[c.Region],repCode:r[c.Rep],kind:r[c.Kind],brand:r[c.Brand],
       photoCount:Number(r[c.SoAnh]),reviewNote:r[c.PhanHoiDuyet],
       warning:role && r[c.GhiChu].startsWith('⚠ GPS') ? r[c.GhiChu].split('bảng hiệu.')[0]+'bảng hiệu.' : ''});
-    if (role) links.set(items[items.length-1],r[c.LinkAnhJSON]);
   }
   items.reverse().sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
-  if (role) {
-    try { inlineAdminPreviews(items,links,known); } catch (_) { /* use previews endpoint */ }
-    return reply({ok:true,role,items});
-  }
+  if (role) return reply({ok:true,role,items});
   const seen = new Set();
   const latest = items.filter(item=>{
     const k=JSON.stringify([item.dealerCode,item.program]);

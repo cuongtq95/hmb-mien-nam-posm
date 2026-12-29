@@ -1,5 +1,5 @@
 import { ReportHeading } from './ReportHeading';
-import {DealerList,useReports,Followup,newerSubmissions,Retake,outcome} from './Field';
+import {Followup,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -40,7 +40,6 @@ function photoMonths(item: PosmSubmission) {
 }
 
 interface LookupViewProps {
-  progress:ReturnType<typeof useReports>;
   retake:Retake;
   loadingCatalog?: boolean;
   programs: string[];
@@ -78,10 +77,10 @@ export const LookupView: React.FC<LookupViewProps> = ({
   initialPhone = '',
   onLookupByDealer,
   onLookupByPhone,
-  progress,retake, onRetakeForDealer,
+  retake, onRetakeForDealer,
   onPreviewSubmissionPhotos,
 }) => {
-  const [mode, setMode] = useState<LookupMode|'rep'>(initialMode);
+  const [mode, setMode] = useState<LookupMode>(initialMode);
 
   // Mode 1: By dealer
   const [selectedDealer, setSelectedDealer] = useState<Dealer | null>(initialDealer);
@@ -95,9 +94,6 @@ export const LookupView: React.FC<LookupViewProps> = ({
   const [phoneResults, setPhoneResults] = useState<PosmSubmission[]>([]);
   const [isLoadingPhone, setIsLoadingPhone] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
-
-  const newerDealer=useMemo(()=>newerSubmissions(dealerResults),[dealerResults])
-  const newerPhone=useMemo(()=>newerSubmissions(phoneResults),[phoneResults])
 
   // Keep past programs selectable even if they have been removed from the catalog.
   const [program, setProgram] = useState('');
@@ -352,15 +348,45 @@ export const LookupView: React.FC<LookupViewProps> = ({
         Tra cứu nghiệm thu
       </h1>
 
-      <div role="group" aria-label="Cách tra cứu" className="grid grid-cols-3 rounded-2xl p-1 border border-[#EAE0E0] bg-white">
-        {([['rep','Theo TDV'],['dealer','Theo đại lý'],['phone','Theo SĐT']] as const).map(([key,label])=>(
-          <button key={key} type="button" aria-pressed={mode===key} onClick={()=>setMode(key)}
-            className="min-h-11 text-xs sm:text-sm font-bold text-stone-700 rounded-xl aria-pressed:bg-red-50 aria-pressed:text-red-700">{label}</button>
-        ))}
+      {!demoMode && (
+        <p className="text-sm text-[#6B5E5E]">
+          {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt được hiển thị công khai.'
+            : 'Nhập đầy đủ SĐT TDV để tìm phiếu từ mọi thiết bị. Ảnh và phản hồi duyệt được hiển thị công khai.'}
+        </p>
+      )}
+
+      {/* Segmented Mode Switcher */}
+      <div
+        role="group"
+        aria-label="Cách tra cứu"
+        className="inline-grid grid-cols-2 w-full sm:w-[400px] p-1.5 rounded-2xl bg-white border border-[#EAE0E0] shadow-[0_1px_2px_rgba(24,16,16,0.03)]"
+      >
+        <button
+          type="button"
+          onClick={() => setMode('dealer')}
+          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+            mode === 'dealer'
+              ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
+              : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
+          }`}
+        >
+          Theo đại lý
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('phone')}
+          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+            mode === 'phone'
+              ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
+              : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
+          }`}
+        >
+          Theo SĐT TDV
+        </button>
       </div>
-      {!demoMode&&mode!=='rep'&&<p className="text-sm text-muted">{mode==='phone'?'Nhập đầy đủ SĐT TDV. ':''}Ảnh và phản hồi duyệt được hiển thị công khai.</p>}
+
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
-        <div className={mode==='rep'?'min-w-0 col-span-full':'min-w-0'}>
+        <div className="min-w-0">
           <label htmlFor="lookup-program" className="mb-2 block text-sm font-bold">
             Chương trình
           </label>
@@ -378,7 +404,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
             {programOptions.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
-        {mode!=='rep'&&<div className="min-w-0">
+        <div className="min-w-0">
           <label htmlFor="lookup-month" className="mb-2 block text-sm font-bold">
             Tháng chụp
           </label>
@@ -398,9 +424,8 @@ export const LookupView: React.FC<LookupViewProps> = ({
               <option key={key} value={key}>{key.slice(5)}/{key.slice(0, 4)}</option>
             ))}
           </select>
-        </div>}
+        </div>
       </div>
-      {mode==='rep'&&<DealerList progress={progress} dealers={dealers} program={program} loadingCatalog={loadingCatalog} open={onPreviewSubmissionPhotos} retake={retake}/>}
 
       {/* MODE 1: BY DEALER */}
       {mode === 'dealer' && (
@@ -525,7 +550,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                     {item.note}
                                   </p>
                                 )}
-                                <Followup newer={newerDealer(item)} row={item} retake={retake}/>
+                                <Followup row={item} retake={retake}/>
                                 {item.reviewNote && outcome(item.status)!=="Cần chụp lại" && (
                                   <p className="inline-flex items-start gap-1 text-xs font-medium text-[#9A3412] bg-[#FFF7ED] px-2 py-1 rounded-lg">
                                     <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -595,7 +620,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                   setPhoneResults([]);
                 }}
                 placeholder="Nhập SĐT TDV"
-                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 tabular-nums"
+                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 tabular-nums"
               />
               <button
                 type="submit"
@@ -702,7 +727,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                           value={resultQuery}
                           onChange={(e) => setResultQuery(e.target.value)}
                           placeholder="Tên, mã hoặc chương trình"
-                          className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
+                          className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
                         />
                       </div>
                     </div>
@@ -842,7 +867,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
                                   {isExpanded && (
                                     <div className="border-t border-[#F0E6E6] bg-[#FCF9F9]/50">
-                                      <div className="px-4 sm:px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+                                      <div className="px-4 sm:px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#8C7B7B]">
                                         Các phiếu trong đợt
                                       </div>
                                       <ul className="divide-y divide-[#F3ECEC]">
@@ -861,7 +886,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                     {sub.note}
                                                   </p>
                                                 )}
-                                                <Followup newer={newerPhone(sub)} row={sub} retake={retake}/>
+                                                <Followup row={sub} retake={retake}/>
                                                 {sub.reviewNote && outcome(sub.status)!=="Cần chụp lại" && (
                                                   <p className="text-xs font-medium text-[#9A3412]">
                                                     Phản hồi: {sub.reviewNote}

@@ -2,16 +2,14 @@ import React, { useState } from 'react';
 import { History } from 'lucide-react';
 
 interface HeaderProps {
-  online:boolean;
   demoMode: boolean;
   onOpenHistory: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  demoMode, online,
+  demoMode,
   onOpenHistory,
 }) => {
-  const label=!online?'Ngoại tuyến':demoMode?'Dữ liệu mẫu':'Trực tuyến'
   const [logoError, setLogoError] = useState(false);
 
   return (
@@ -37,8 +35,8 @@ export const Header: React.FC<HeaderProps> = ({
               POSM - HMB Miền Nam
             </p>
             <p className="sm:hidden flex items-center gap-1.5 mt-0.5 text-[11px] font-medium text-[#625858]">
-              <span aria-hidden="true" className={`size-1.5 rounded-full ${!online||demoMode ? 'bg-amber-500' : 'bg-emerald-600'}`} />
-              {label}
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${demoMode ? 'bg-amber-500' : 'bg-emerald-600'}`} />
+              {demoMode ? 'Dữ liệu mẫu' : 'Trực tuyến'}
             </p>
           </div>
         </div>
@@ -47,12 +45,12 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-2.5 shrink-0">
           <span
             className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-              !online||demoMode
+              demoMode
                 ? 'bg-[#FFF5F5] text-[#A81117] border-[#F4C7C9]'
                 : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
             }`}
           >
-            {label}
+            {demoMode ? 'Dữ liệu mẫu' : 'Trực tuyến'}
           </span>
 
           <button

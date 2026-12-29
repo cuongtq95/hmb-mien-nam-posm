@@ -30,7 +30,7 @@ import {
   saveTdvProfile,
 } from './services/localStorageDb';
 
-import { Session, useReports, latest, outcome } from './components/Field';
+import { Field, Session } from './components/Field';
 const Management = lazy(() => import('./components/Management').then(m=>({default:m.Management})));
 const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
 
@@ -43,32 +43,10 @@ export function App() {
   // Dealers catalog
   const [initial] = useState(savedCatalog);
   const [programs, setPrograms] = useState<string[]>(initial?.programs ?? []);
-  const [guides,setGuides]=useState(initial?.guides??[])
-  const [session,setSession]=useState<Session|undefined>(()=>{
-    try{
-      const saved=JSON.parse(sessionStorage.getItem('posm:manager')||'null')
-      if(saved?.token&&saved.expiresAt>Date.now())return saved
-    }catch{/* storage unavailable */}
-  })
-  useEffect(()=>{
-    try{
-      if(session)sessionStorage.setItem('posm:manager',JSON.stringify(session))
-      else sessionStorage.removeItem('posm:manager')
-    }catch{/* in-memory fallback */}
-    if(!session)return
-    const timer=setTimeout(()=>setSession(undefined),Math.max(0,session.expiresAt-Date.now()))
-    return ()=>clearTimeout(timer)
-  },[session])
-  const progress=useReports()
-  const admin=useReports(session,()=>setSession(undefined),!!session)
-  const reports={...admin,onSaved:(...args:Parameters<typeof admin.onSaved>)=>{
-    admin.onSaved(...args)
-    progress.onSaved(...args)
-  }}
-  const pending=reports.rows?.filter(r=>outcome(r.status)==='Chờ duyệt').length
+  const [session,setSession] = useState<Session>();
+  const [kind,setKind] = useState('');
+  const [brand,setBrand] = useState('');
   const [program, setProgram] = useState('');
-  const config=guides.find(g=>g.name===program)
-  const minimum=config?.minPhotos||1
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [catalogNotice,setCatalogNotice] = useState('');
   const [manualRefresh, setManualRefresh] = useState(false);
@@ -112,7 +90,6 @@ export function App() {
       if (version !== catalogVersion.current) return;
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
-      setGuides(catalog.guides??[]);
       if(refresh){
         const sample = catalog.dealers.length > 0 && catalog.dealers.every(d=>/^DEMO\d+$/i.test(d.code));
         const source = demoMode ? 'Demo ngoại tuyến' : sample ? 'Google Sheets · Đại lý mẫu' : 'Google Sheets';
@@ -130,9 +107,6 @@ export function App() {
 
   useEffect(() => {
     loadDealers();
-    const reloadCatalog=()=>void loadDealers()
-    window.addEventListener('online',reloadCatalog)
-    return ()=>window.removeEventListener('online',reloadCatalog)
   }, [loadDealers]);
 
   // Persist TDV name/phone convenience defaults
@@ -140,16 +114,13 @@ export function App() {
     saveTdvProfile({ name: tdvName, phone: tdvPhone });
   }, [tdvName, tdvPhone]);
 
-  const [identity, setIdentity] = useState<(DraftIdentity & {kind?: string; brand?: string}) | null>(null);
+  const [identity, setIdentity] = useState<DraftIdentity | null>(null);
   const [draftError, setDraftError] = useState('');
   const [restored, setRestored] = useState(false);
   const [saved, setSaved] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const sending = useRef(false);
   const [hydrated, setHydrated] = useState(false);
-  useEffect(()=>{
-    if(hydrated&&!identity&&programs.length===1&&program!==programs[0])setProgram(programs[0])
-  },[hydrated,identity,program,programs])
 
   useEffect(() => {
     let active = true;
@@ -159,15 +130,17 @@ export function App() {
     latestDraft().then(draft => {
       if (active) setLocalHistory(getLocalSubmissions());
       if (!active || !draft?.photos.length) return;
-      setIdentity({ id: draft.id, retryKey: draft.retryKey, kind: draft.kind, brand: draft.brand });
+      setIdentity({ id: draft.id, retryKey: draft.retryKey });
       setProgram(draft.program);
+      setKind(draft.kind || '');
+      setBrand(draft.brand || '');
       setSelectedDealer(draft.dealer);
       setTdvName(draft.tdvName);
       setTdvPhone(draft.tdvPhone);
       setNote(draft.note);
       setCapturedPhotos(draft.photos);
       setRestored(true);
-      setCaptureStage('review');
+      setCaptureStage(draft.kind && draft.brand ? 'review' : 'form');
     }).catch(() => {
       if (active) setDraftError('Không đọc được bản nháp. Kiểm tra bộ nhớ trình duyệt.');
     }).finally(() => {
@@ -187,14 +160,14 @@ export function App() {
     if (!identity || !selectedDealer) return;
     let active = true;
     setSaved(false);
-    saveDraft({ ...identity, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
+    saveDraft({ ...identity, kind, brand, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
       .then(() => {
         if (active) { setSaved(true); setDraftError(''); }
       }).catch(() => {
         if (active) setDraftError('Không lưu được bản nháp. Đừng đóng trang trước khi gửi thành công.');
       });
     return () => { active = false; };
-  }, [identity, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
+  }, [identity, kind, brand, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
 
   // Older drafts predate assignment and product fields. Require confirmation before submitting.
   useEffect(()=>{
@@ -255,7 +228,6 @@ export function App() {
   };
 
   const handleSubmitReport = async () => {
-    if(capturedPhotos.length<minimum)return;
     if (sending.current || !identity || !program || !selectedDealer || capturedPhotos.length === 0) return;
     if (!demoMode && !navigator.onLine) {
       setSubmitError('Chưa có mạng. Hãy gửi lại khi có kết nối.');
@@ -266,7 +238,7 @@ export function App() {
     setSubmitError(null);
     try {
       const submission = await submitPosmReport({
-        ...identity,
+        ...identity, kind, brand,
         program,
         period,
         dealer: selectedDealer,
@@ -279,9 +251,7 @@ export function App() {
       setRestored(false);
       setDraftError('');
       setLastSubmitted(submission);
-      progress.reload()
-      if(session)admin.reload()
-      // Keep the selected program for the next stop.
+      setProgram(''); setKind(''); setBrand('');
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
       setNote('');
@@ -289,10 +259,7 @@ export function App() {
     } catch (err) {
       const message = err instanceof Error && !(err instanceof TypeError) && err.name !== 'TimeoutError'
         ? err.message : 'Chưa nhận được xác nhận từ máy chủ.';
-      if(message.includes('tối thiểu')){
-        setSubmitError(message)
-        void loadDealers(true)
-      }else setSubmitError(message + ' Kiểm tra mạng và gửi lại với cùng mã phiếu.');
+      setSubmitError(message + ' Kiểm tra mạng và gửi lại với cùng mã phiếu.');
     } finally {
       sending.current = false;
       setIsSubmitting(false);
@@ -306,6 +273,8 @@ export function App() {
     if (!demoMode) setTdvName(dealer?.repName || '');
     if (retake) {
       setProgram(retake.program || '');
+      setKind(retake.kind || '');
+      setBrand(retake.brand || '');
     }
     setCaptureStage('form');
     setActiveTab('nghiem-thu');
@@ -348,18 +317,12 @@ export function App() {
     cameraScroll.current = null;
   }, [captureStage]);
   if (!hydrated) return <p role="status" className="p-5 text-center">Đang mở phiên nghiệm thu…</p>;
-  const routeMap=lastSubmitted&&progress.rows?latest(progress.rows.filter(r=>r.program===program)):null
-  const stops=routeMap&&selectedDealer?.repCode&&!progress.error?dealers.flatMap(d=>{
-    if(d.region!==selectedDealer.region||d.repCode!==selectedDealer.repCode||d.code===selectedDealer.code)return []
-    const label=outcome(routeMap.get(d.code)?.status)
-    return label==='Chưa chụp'||label==='Cần chụp lại'?[{d,label}]:[]
-  }).sort((a,b)=>Number(b.label==='Cần chụp lại')-Number(a.label==='Cần chụp lại')).slice(0,3):[]
   const camera = activeTab === 'nghiem-thu' && captureStage === 'camera' && selectedDealer ? (
         <CameraCapture
           dealer={selectedDealer}
           tdvName={tdvName}
           tdvPhone={tdvPhone}
-          program={program}
+          program={[program,kind,brand].filter(Boolean).join(' · ')}
           generalNote={note}
           existingPhotos={capturedPhotos}
           maxPhotos={3}
@@ -381,7 +344,7 @@ export function App() {
   return (<>
     {camera}
     <div style={camera ? {display:"none"} : undefined} className="posm-shell min-h-dvh flex flex-col bg-[#FAF7F7] text-[#1F1A1A]">
-      <Header online={online}
+      <Header
         demoMode={demoMode}
         onOpenHistory={() => setIsHistoryOpen(true)}
       />
@@ -394,9 +357,9 @@ export function App() {
           className="flex items-center gap-1 border-b border-[#EAE0E0]"
         >
           {([['nghiem-thu','Chụp ảnh'],['tra-cuu','Tra cứu'],['duyet','Duyệt'],['dashboard','Tiến độ']] as const).map(([key,label])=>
-            <button type="button" role="tab" key={key} aria-description={key==='duyet'&&session&&pending!=null?pending+' phiếu chờ duyệt':undefined} aria-selected={activeTab===key}
-              className={'flex-1 sm:flex-none px-0.5 sm:px-5 max-[375px]:text-xs whitespace-nowrap py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
-              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}{key==='duyet'&&session&&pending!=null&&<span aria-hidden="true" className="ml-1 inline-block rounded-full bg-red-700 px-1.5 text-xs text-white tabular-nums">({pending})</span>}</button>)}
+            <button type="button" role="tab" key={key} aria-selected={activeTab===key}
+              className={'flex-1 sm:flex-none px-1 sm:px-5 py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
+              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}</button>)}
         </div>
       </nav>
 
@@ -414,7 +377,7 @@ export function App() {
         )}
         {activeTab === 'nghiem-thu' && captureStage === 'form' && (
           <AcceptanceForm
-            demoMode={demoMode}
+            {...{kind,brand,setKind,setBrand,demoMode}}
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
             refreshing={refreshing && manualRefresh}
@@ -427,9 +390,6 @@ export function App() {
             program={program}
             period={period}
             programs={programs}
-            progress={progress} guide={config?.guide} minimum={minimum}
-            product={[config?.kind,config?.brand].filter(Boolean).join(' · ')}
-            returning={!!lastSubmitted||localHistory.length>0}
             onChangeProgram={setProgram}
             onSelectDealer={changeDealer}
             photoCount={capturedPhotos.length}
@@ -443,12 +403,12 @@ export function App() {
         )}
 
         {activeTab === 'nghiem-thu' && captureStage === 'review' && selectedDealer && (
-          <PhotoReviewScreen minimum={minimum}
+          <PhotoReviewScreen
             dealer={selectedDealer}
             tdvName={tdvName}
             tdvPhone={tdvPhone}
             note={note}
-            program={[program,selectedDealer.region,selectedDealer.repCode].filter(Boolean).join(' · ')}
+            program={[program,kind,brand,selectedDealer.region,selectedDealer.repCode].filter(Boolean).join(' · ')}
             period={period}
             photos={capturedPhotos}
             isSubmitting={isSubmitting}
@@ -462,7 +422,7 @@ export function App() {
         )}
 
         {activeTab === 'nghiem-thu' && captureStage === 'success' && lastSubmitted && (
-          <SubmitSuccessScreen stops={stops} onNext={d=>{setLastSubmitted(null);changeDealer(d)}}
+          <SubmitSuccessScreen
             submission={lastSubmitted}
             onGoToLookup={() => handleJumpToDealerLookup(lastSubmitted)}
             onStartNew={() => {
@@ -477,7 +437,8 @@ export function App() {
 
         {lookupMounted && <Activity mode={activeTab==='tra-cuu'?'visible':'hidden'}>
           <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
-            <LookupView progress={progress} retake={retake}
+            <Field dealers={dealers} loadingCatalog={isLoadingDealers} program="" programs={programs} open={openPhoto} retake={retake}/>
+            <LookupView retake={retake}
               loadingCatalog={isLoadingDealers}
               key={historyJump}
               programs={programs}
@@ -494,12 +455,12 @@ export function App() {
           </Suspense>
         </Activity>}
         {(activeTab==='duyet'||activeTab==='dashboard')&&<Suspense fallback={<p>Đang mở quản lý…</p>}>
-          <Management {...{dealers,programs,session,setSession,reports}} dashboard={activeTab==='dashboard'}/>
+          <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'}/>
         </Suspense>}
       </main>
 
       {/* Footer */}
-      <footer className="py-6 px-4 text-center text-xs text-muted">
+      <footer className="py-6 px-4 text-center text-xs text-[#8C7B7B]">
         POSM - HMB Miền Nam
       </footer>
 

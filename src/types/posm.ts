@@ -82,9 +82,8 @@ export interface DraftIdentity {
 }
 
 export interface SubmitPosmPayload extends DraftIdentity {
-  // Preserve the original submission fingerprint when retrying older drafts.
-  kind?: string;
-  brand?: string;
+  kind: string;
+  brand: string;
   program: string;
   period: string;
   dealer: Dealer;

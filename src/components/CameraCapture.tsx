@@ -69,7 +69,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   onFinishToReview,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
-  const [locatingAddress,setLocatingAddress]=useState('')
   const addressJobs = useRef(new Map<string, AbortController>());
   useLayoutEffect(() => {
     const jobs = addressJobs.current;
@@ -215,8 +214,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const indoor = !!gps && gps.accuracy > 50;
   const elapsed = () => Math.floor(performance.now() - started);
   const gpsReady = usableFix(gps && { ...gps, waitedMs: indoorAllowed ? elapsed() : 0 }, Date.now());
-  const shutterLabel=gpsReady?'Chụp':gps&&indoor&&gps.accuracy<=150&&!indoorAllowed
-    ? 'Đợi '+Math.max(1,Math.ceil((5000-elapsed())/1000))+'s…':'Đợi GPS…'
   const hint = gpsReady ? indoor
     ? `GPS ±${Math.ceil(gps!.accuracy)} m · Chụp rõ bảng hiệu để đối chiếu`
     : 'Chụp rõ kệ POSM và bảng hiệu cửa hàng'
@@ -416,12 +413,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     if (rawCtx && navigator.onLine) {
       const controller = new AbortController();
       addressJobs.current.set(id, controller);
-      setLocatingAddress(id);
       const timeout = window.setTimeout(() => controller.abort(), 3000);
       resolvePhotoAddress(position, shot.capturedAt, controller.signal).then(address => {
         if (!controller.signal.aborted) onAddress(stamp(raw, address));
       }).catch(() => { /* The GPS-stamped copy is already usable. */ })
-        .finally(() => { window.clearTimeout(timeout); addressJobs.current.delete(id); setLocatingAddress(prev=>prev===id?'':prev); });
+        .finally(() => { window.clearTimeout(timeout); addressJobs.current.delete(id); });
     }
     setIsFlashing(true);
     window.setTimeout(() => setIsFlashing(false), 120);
@@ -484,14 +480,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 type="button"
                 onClick={requestGps}
                 aria-label="Cập nhật tọa độ GPS" title="Cập nhật tọa độ GPS"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-semibold whitespace-nowrap transition-colors"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     gpsReady && !indoor
                       ? 'bg-[#22C55E]'
                       : indoor || gpsStatus === 'locating'
-                      ? 'bg-[#FBBF24]'
+                      ? 'bg-[#FBBF24] animate-pulse'
                       : 'bg-[#94A3B8]'
                   }`}
                 />
@@ -549,11 +545,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           />
         )}
 
-        {pendingPhoto&&<p role="status" className="absolute top-2 inset-x-2 z-30 rounded-lg bg-black/80 py-1 text-xs text-center">
-          {pendingPhoto.address?'Đã cập nhật địa chỉ Maps':locatingAddress===pendingPhoto.id?'Đang cập nhật địa chỉ Maps…':'Đã lưu tọa độ GPS'}
-        </p>}
         {pendingPhoto && pendingPhoto.gps.accuracy > 50 && (
-          <div className="absolute top-10 inset-x-2 z-30 rounded-xl bg-amber-300 text-stone-900 p-2 text-xs font-bold text-center">
+          <div className="absolute top-2 inset-x-2 z-30 rounded-xl bg-amber-300 text-stone-900 p-2 text-xs font-bold text-center">
             GPS ±{Math.ceil(pendingPhoto.gps.accuracy)} m · Cần đối chiếu bảng hiệu
           </div>
         )}
@@ -626,8 +619,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               <p className="text-xs sm:text-sm font-semibold text-[#FEF3C7] leading-snug">
                 {cameraError}
               </p>
-              <p className="text-sm text-[#FDE68A] leading-snug text-balance">
-                Vui lòng chụp ảnh trực tiếp tại cửa hàng.
+              <p className="text-[11px] text-[#FDE68A]/80 leading-snug">
+                Hệ thống nghiệm thu POSM yêu cầu chụp trực tiếp từ camera tại cửa hàng.
               </p>
               <div className="pt-1 flex items-center justify-center">
                 <button
@@ -669,7 +662,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                       alt="Ảnh đã chụp"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[24px] h-[20px] px-1 rounded-bl-lg bg-[#C8161D] text-white text-xs font-extrabold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 rounded-bl-lg bg-[#C8161D] text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums">
                       {existingPhotos.length}/{maxPhotos}
                     </span>
                   </button>
@@ -696,7 +689,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   <span className="w-[66px] h-[66px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center shadow-md">
                     <span className="w-full h-full rounded-full bg-white group-hover:bg-[#FCE8E9] group-active:scale-90 transition-all" />
                   </span>
-                  <span className="text-[11px] font-bold text-white">{shutterLabel}</span>
+                  <span className="text-[11px] font-bold text-white">Chụp</span>
                 </button>
               </div>
 
@@ -715,7 +708,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                     <span>Gửi ({existingPhotos.length})</span>
                   </button>
                 ) : (
-                  <span className="text-xs text-white/75 text-right leading-tight">
+                  <span className="text-[10px] text-white/45 text-right leading-tight">
                     Timemark
                     <br />
                     tự động
@@ -791,25 +784,25 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10">
+            <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10">
               <span className="text-xs font-bold text-white tabular-nums">
                 Ảnh {pendingPhoto ? totalIfConfirmed : currentIndex}/{maxPhotos}
               </span>
               {pendingPhoto ? (
-                <span className="text-xs font-bold text-[#86EFAC]">Đã gắn dấu</span>
+                <span className="text-[10px] font-bold text-[#86EFAC]">Đã gắn dấu</span>
               ) : (
                 <button
                   type="button"
                   onClick={requestGps}
                   aria-label="Cập nhật tọa độ GPS" title="Cập nhật tọa độ GPS"
-                  className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-white/90"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/85"
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
                       gpsReady && !indoor
                         ? 'bg-[#22C55E]'
                         : indoor || gpsStatus === 'locating'
-                        ? 'bg-[#FBBF24]'
+                        ? 'bg-[#FBBF24] animate-pulse'
                         : 'bg-[#94A3B8]'
                     }`}
                   />
@@ -837,7 +830,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   <span className="w-[64px] h-[64px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center shadow-md">
                     <span className="w-full h-full rounded-full bg-white group-hover:bg-[#FCE8E9] group-active:scale-90 transition-all" />
                   </span>
-                  <span className="text-[11px] font-bold text-white">{shutterLabel}</span>
+                  <span className="text-[11px] font-bold text-white">Chụp</span>
                 </button>
               </div>
 
@@ -873,7 +866,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                     </button>
                   </>
                 ) : (
-                  <p className="w-full text-center text-xs text-white/75">
+                  <p className="w-full text-center text-[10px] text-white/45">
                     Tự động gắn Timemark
                   </p>
                 )}
