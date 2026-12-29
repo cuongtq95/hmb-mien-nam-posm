@@ -1,5 +1,5 @@
 import { ReportHeading } from './ReportHeading';
-import {Followup,Retake,outcome} from './Field';
+import {Field,Followup,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -80,7 +80,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
   retake, onRetakeForDealer,
   onPreviewSubmissionPhotos,
 }) => {
-  const [mode, setMode] = useState<LookupMode>(initialMode);
+  const [mode, setMode] = useState<LookupMode|'rep'>(initialMode);
 
   // Mode 1: By dealer
   const [selectedDealer, setSelectedDealer] = useState<Dealer | null>(initialDealer);
@@ -348,45 +348,15 @@ export const LookupView: React.FC<LookupViewProps> = ({
         Tra cứu nghiệm thu
       </h1>
 
-      {!demoMode && (
-        <p className="text-sm text-[#6B5E5E]">
-          {mode === 'dealer' ? 'Xem phiếu và ảnh từ mọi thiết bị. Phản hồi duyệt được hiển thị công khai.'
-            : 'Nhập đầy đủ SĐT TDV để tìm phiếu từ mọi thiết bị. Ảnh và phản hồi duyệt được hiển thị công khai.'}
-        </p>
-      )}
-
-      {/* Segmented Mode Switcher */}
-      <div
-        role="group"
-        aria-label="Cách tra cứu"
-        className="inline-grid grid-cols-2 w-full sm:w-[400px] p-1.5 rounded-2xl bg-white border border-[#EAE0E0] shadow-[0_1px_2px_rgba(24,16,16,0.03)]"
-      >
-        <button
-          type="button"
-          onClick={() => setMode('dealer')}
-          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            mode === 'dealer'
-              ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
-              : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
-          }`}
-        >
-          Theo đại lý
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('phone')}
-          className={`min-h-11 px-1 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            mode === 'phone'
-              ? 'bg-[#FFF3F3] text-[#C8161D] border border-[#F4C7C9]'
-              : 'text-[#5C4E4E] hover:text-[#1F1A1A] border border-transparent'
-          }`}
-        >
-          Theo SĐT TDV
-        </button>
+      <div role="group" aria-label="Cách tra cứu" className="grid grid-cols-3 rounded-2xl p-1 border border-[#EAE0E0] bg-white">
+        {([['rep','Theo TDV'],['dealer','Theo đại lý'],['phone','Theo SĐT']] as const).map(([key,label])=>(
+          <button key={key} type="button" aria-pressed={mode===key} onClick={()=>setMode(key)}
+            className="min-h-11 text-xs sm:text-sm font-bold text-stone-700 rounded-xl aria-pressed:bg-red-50 aria-pressed:text-red-700">{label}</button>
+        ))}
       </div>
-
+      {!demoMode&&mode!=='rep'&&<p className="text-sm text-muted">{mode==='phone'?'Nhập đầy đủ SĐT TDV. ':''}Ảnh và phản hồi duyệt được hiển thị công khai.</p>}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] rounded-2xl border border-[#EAE0E0] bg-white p-4 sm:p-5">
-        <div className="min-w-0">
+        <div className={mode==='rep'?'min-w-0 col-span-full':'min-w-0'}>
           <label htmlFor="lookup-program" className="mb-2 block text-sm font-bold">
             Chương trình
           </label>
@@ -404,7 +374,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
             {programOptions.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
-        <div className="min-w-0">
+        {mode!=='rep'&&<div className="min-w-0">
           <label htmlFor="lookup-month" className="mb-2 block text-sm font-bold">
             Tháng chụp
           </label>
@@ -424,8 +394,9 @@ export const LookupView: React.FC<LookupViewProps> = ({
               <option key={key} value={key}>{key.slice(5)}/{key.slice(0, 4)}</option>
             ))}
           </select>
-        </div>
+        </div>}
       </div>
+      {mode==='rep'&&<Field dealers={dealers} program={program} loadingCatalog={loadingCatalog} open={onPreviewSubmissionPhotos} retake={retake}/>}
 
       {/* MODE 1: BY DEALER */}
       {mode === 'dealer' && (

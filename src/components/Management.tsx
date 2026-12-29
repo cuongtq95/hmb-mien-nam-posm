@@ -1,6 +1,6 @@
 import { PhotoLightboxModal } from './PhotoLightboxModal'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Eye, EyeOff } from 'lucide-react'
 import { Dealer } from '../types/posm'
 import { formatDateTimeVN, normalizeText } from '../utils/format'
 import { isDemoMode, PosmApiError, request } from '../services/posmApi'
@@ -9,9 +9,10 @@ import { action,Badge,counts,latest,outcome,panel,rate,regions,Report,Select,Ses
 
 const progressLabels = ['Chụp / KH','Độ phủ','Đạt','Tồn','Trả lại / đã chụp']
 
-type Props={dealers:Dealer[];programs:string[];dashboard:boolean;session?:Session;setSession:(s?:Session)=>void}
+type Props={reports:ReturnType<typeof useReports>;dealers:Dealer[];programs:string[];dashboard:boolean;session?:Session;setSession:(s?:Session)=>void}
 export function Management(props:Props) {
   const {session,setSession}=props
+  const [reveal,setReveal]=useState(false)
   const [busy,wait]=useState(false)
   const [error,show]=useState('')
   if(isDemoMode())return <p role="status" className={panel}>Chế độ mẫu đang tắt chức năng quản lý. Cần kết nối Google Apps Script để đăng nhập.</p>
@@ -22,25 +23,29 @@ export function Management(props:Props) {
     wait(true);show('')
     try{
       const {token,role}=await request({action:'login',code:input.value.trim()},AbortSignal.timeout(25000))
-      setSession({token,role})
+      setSession({token,role,expiresAt:Date.now()+4*3600000})
+      setReveal(false)
     }catch(e){show(e instanceof Error?e.message:'Thử lại.')}finally{wait(false)}
   }}>
     <h1 className="font-bold text-xl">Đăng nhập quản lý</h1>
     <p className="text-sm text-stone-600">Dùng mã của khu vực hoặc Trade Marketing để duyệt ảnh và xem tiến độ.</p>
-    <input aria-label="Mã quản lý" className="w-full border rounded-xl px-3 py-3" required type="password" autoComplete="current-password" name="code" placeholder="Mã quản lý"/>
+    <div className="relative">
+      <input aria-label="Mã quản lý" className="w-full border border-[#DFD5D5] rounded-xl pl-3 pr-12 py-3 focus:outline-red-700" required type={reveal?'text':'password'} autoComplete="current-password" name="code" placeholder="Mã quản lý"/>
+      <button type="button" className="absolute inset-y-0 right-0 px-3 text-muted" aria-label={reveal?'Ẩn mã':'Hiện mã'} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={20}/>:<Eye size={20}/>}</button>
+    </div>
     {error&&<p role="alert" className="text-red-800 text-sm">{error}</p>}
     <button type="submit" disabled={busy} className="bg-red-700 rounded-xl min-h-11 text-white font-bold w-full">{busy?'Đang kiểm tra…':'Đăng nhập'}</button>
   </form>
 }
 
-function Review({row,customer,...tools}:ReviewTools & {row:Report;customer?:Dealer}){
+function Review({row,customer,open,...tools}:ReviewTools & {open?:(index:number,thumbs?:string[])=>void;row:Report;customer?:Dealer}){
   const [gallery,preview]=useState<{index:number;thumbs?:string[]}|null>(null)
   const warning=row.warning?.replace(/bảng hiệu/g,'bảng\u00a0hiệu')
   return <article className={panel+' text-sm break-words'}>
     <div className="flex justify-between gap-2 items-start"><strong>{row.dealerName}</strong><span className="shrink-0"><Badge status={row.status}/></span></div>
     <p className="text-xs text-stone-600">{row.dealerCode} · {row.region} · {customer?.repCode===row.repCode && customer?.repName ? customer.repName+' · ' : ''}{row.repCode}<br/>{formatDateTimeVN(row.submittedAt)} · {row.id}</p>
     <p>{[row.program,row.kind,row.brand].filter(Boolean).join(' · ')}</p>
-    <PhotoStrip item={row} onOpen={(item,index)=>preview({index,thumbs:item.thumbs})}/>
+    <PhotoStrip item={row} onOpen={(item,index)=>open?open(index,item.thumbs):preview({index,thumbs:item.thumbs})}/>
     {warning&&<p className="text-balance text-amber-900 bg-amber-50 p-2 rounded-lg">{warning}</p>}
     {row.reviewNote&&<p>{row.reviewNote}</p>}
     <Decision row={row} {...tools}/>
@@ -55,18 +60,20 @@ function Review({row,customer,...tools}:ReviewTools & {row:Report;customer?:Deal
   </article>
 }
 
-function Decision({row,session,expired,onSaved}:ReviewTools & {row:Report}){
+function Decision({row,session,expired,onSaved,onNext}:ReviewTools & {row:Report;onNext?:()=>void}){
   const [reason,setReason]=useState('')
   const [reject,toggle]=useState(false)
   const [busy,wait]=useState(false)
   const [error,show]=useState('')
   const advanced=['Đã thanh toán','Đã đối chiếu bảng hiệu'].includes(row.status)
-  async function send(decision:string){
+  async function send(decision:string,advance=false){
+    if(busy)return
     if(advanced&&!window.confirm('Phiếu '+row.id+' đang ở trạng thái “'+row.status+'”. Bạn muốn thay đổi trạng thái này?'))return
     wait(true);show('')
     try {
       const result=await request({action:'review',id:row.id,decision,reason,expected:row.status,previous:row.reviewNote,token:session.token},AbortSignal.timeout(30000))
       onSaved(row.id,result.status,result.reviewNote??'')
+      if(advance)onNext?.()
     }catch(e){
       if(e instanceof PosmApiError&&e.expired)expired()
       else show(e instanceof Error?e.message:'Chưa cập nhật.')
@@ -76,13 +83,16 @@ function Decision({row,session,expired,onSaved}:ReviewTools & {row:Report}){
     {error&&<p className="text-red-800" role="alert">{error}</p>}
     {advanced&&<p className="text-emerald-800 font-medium">{row.status}</p>}
       <div className="flex gap-2">
-        <button type="button" disabled={busy||row.status==="Đã duyệt"} className="flex-1 disabled:opacity-40 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
-        <button type="button" disabled={busy} className={action+' flex-1'} onClick={()=>toggle(!reject)}>{reject?'Hủy':'Từ chối'}</button>
+        <button type="button" data-shortcut="approve" disabled={busy||reject||row.status==="Đã duyệt"} className="flex-1 disabled:opacity-40 bg-emerald-700 text-white rounded-xl min-h-11 font-bold" onClick={()=>send('approve')}>Duyệt đạt</button>
+        <button type="button" data-shortcut="reject" disabled={busy} className={action+' flex-1'} onClick={()=>toggle(!reject)}>{reject?'Hủy':'Từ chối'}</button>
       </div>
+      {onNext&&!reject&&row.status==='Chờ duyệt'&&<button type="button" className={action+' w-full'} disabled={busy} onClick={()=>send('approve',true)}>Duyệt & mở phiếu kế tiếp</button>}
+      {row.warning&&!reject&&row.status!=='Đã đối chiếu bảng hiệu'&&<button type="button" className={action+' w-full'} disabled={busy} onClick={()=>send('verify')}>Đã đối chiếu bảng hiệu</button>}
       {reject&&<div className="space-y-2">
-        <div className="flex gap-1 flex-wrap">{['Ảnh mờ','Thiếu sản phẩm','Sai vị trí trưng bày'].map(r=><button type="button" className="bg-stone-100 rounded-lg p-2 text-xs" key={r} onClick={()=>setReason(r)}>{r}</button>)}</div>
+        <div className="flex gap-1 flex-wrap">{['Thiếu ảnh bảng hiệu','Không rõ tên nhà thuốc','Ảnh mờ','Ảnh ngược sáng','Thiếu sản phẩm','Sai vị trí trưng bày'].map(r=><button type="button" className="bg-stone-100 rounded-lg p-2 text-xs" key={r} onClick={()=>setReason(r)}>{r}</button>)}</div>
         <textarea maxLength={500} className="w-full border rounded-lg p-2" placeholder="Lý do công khai cho TDV" value={reason} onChange={e=>setReason(e.target.value)}/>
         <button type="button" className={action} disabled={!reason.trim()||busy} onClick={()=>send('reject')}>Yêu cầu chụp lại</button>
+        <button type="button" className={action+' ml-1'} disabled={!reason.trim()||busy} onClick={()=>send('supplement')}>Cần bổ sung</button>
       </div>}
   </>
 }
@@ -98,8 +108,9 @@ function inPeriod(time:string,mode:string,anchor:string){
   return day>=monday&&day<monday+7*86400000
 }
 
-function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{session:Session;expired:()=>void}){
-  const {rows,error,reload,onSaved}=useReports(session,expired)
+function Board({reports,session,setSession,dealers,programs,dashboard,expired}:Props&{session:Session;expired:()=>void}){
+  const {rows,error,reload,onSaved}=reports
+  const [gallery,preview]=useState<{id:string;index:number;thumbs?:string[]}|null>(null)
   const [notice,announce]=useState('')
   useEffect(()=>{
     if(!notice)return
@@ -117,6 +128,7 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   const [program,pick]=useState('')
   const [mode,period]=useState('')
   const [date,setDate]=useState(()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10))
+  useEffect(()=>preview(null),[dashboard,area,program,mode,date,repKey])
   const [status,choose]=useState('Chờ duyệt')
   const [limit,more]=useState(24)
   const all=session.role==='Trade Marketing'
@@ -134,6 +146,8 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   const map=latest(visible.filter(r=>assigned.get(r.dealerCode)===r.region))
   const queue=visible.filter(r=>(!status||outcome(r.status)===status)&&
     (!selected||(r.region===selected.region&&r.repCode===selected.repCode)))
+  const current=queue.find(r=>r.id===gallery?.id)
+  const next=current&&queue.slice(queue.indexOf(current)+1).find(r=>r.status==='Chờ duyệt')
   const groups=new Map<string,Dealer[]>()
   for(const d of team){
     const key=d.region+'/'+d.repCode
@@ -143,6 +157,7 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   const ranking=[...groups.values()].map(list=>({d:list[0],...counts(list,map)})).sort((a,b)=>b.coverage-a.coverage||b.approved-a.approved)
   const firstReview=dashboard||queue[0]?.thumbs?.length?undefined:queue[0]?.id
   useEffect(()=>{if(firstReview)warmPreviews([firstReview])},[firstReview])
+  const caption=[program||'Tất cả chương trình',mode&&mode+' theo '+date].filter(Boolean).join(' · ')
   return <section className="space-y-4">
     <div className={panel}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -169,18 +184,27 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     {notice&&<div role="status" className="sticky top-[76px] z-20 flex justify-between items-center gap-2 shadow-sm rounded-xl bg-emerald-50 px-3 text-sm text-emerald-900">
       <span className="break-all">{notice}</span><button type="button" className="min-h-11 shrink-0" onClick={()=>announce('')}>Đóng</button>
     </div>}
-    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{detail,show,team,map,allowed:region?[region]:allowed,scope,filtered,ranking,tools,rep:selected?.repCode}}/>:<>
+    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{caption,detail,show,team,map,allowed:region?[region]:allowed,scope,filtered,ranking,tools,rep:selected?.repCode}}/>:<>
       <h2 className="font-bold">Duyệt ảnh · {queue.length} phiếu</h2>
       <div className="grid sm:grid-cols-2 gap-3 items-start">
-        {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={customersByCode.get(row.dealerCode)} {...tools}/>)}
+        {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={customersByCode.get(row.dealerCode)} open={(index,thumbs)=>preview({id:row.id,index,thumbs})} {...tools}/>)}
       </div>
+      {current&&gallery&&<PhotoLightboxModal submission={{...current,thumbs:gallery.thumbs??current.thumbs}} startIndex={gallery.index} onClose={()=>preview(null)}>
+        <div className="flex justify-between text-xs"><span>Duyệt cả phiếu · {current.photoCount} ảnh</span><Badge status={current.status}/></div>
+        <p className="text-xs text-muted">{current.program} · {current.id}</p>
+        <p className="hidden sm:block text-xs text-muted">← → Chuyển ảnh · D Duyệt đạt · T Mở lý do từ chối</p>
+        {current.warning&&<p className="text-amber-800 text-balance">{current.warning}</p>}
+        {current.reviewNote&&<p>{current.reviewNote}</p>}
+        <Decision key={current.id} row={current} {...tools} onSaved={(...args)=>{preview(null);tools.onSaved(...args)}}
+          onNext={next?()=>preview({id:next.id,index:0}):undefined}/>
+      </PhotoLightboxModal>}
       {limit<queue.length&&<button type="button" className={action} onClick={()=>more(limit+24)}>Xem thêm</button>}
     </>}
   </section>
 }
 
-function Dashboard({detail,show,team,map,allowed,scope,filtered,ranking,tools,rep}:{
-  detail:Drill|null;show:(target:Drill|null)=>void;rep?:string
+function Dashboard({caption,detail,show,team,map,allowed,scope,filtered,ranking,tools,rep}:{
+  caption:string;detail:Drill|null;show:(target:Drill|null)=>void;rep?:string
   tools:ReviewTools
   team:Dealer[];map:Map<string,Report>;allowed:string[];scope:Dealer[];filtered:Report[]
   ranking:(ReturnType<typeof counts>&{d:Dealer})[]
@@ -198,9 +222,10 @@ function Dashboard({detail,show,team,map,allowed,scope,filtered,ranking,tools,re
     window.scrollTo(0,origin.current.y)
     origin.current=null
   },[detail])
-  if(detail)return <CustomerList scope={{region:detail.region,rep:detail.rep??rep}} dealers={scope} reports={filtered} tools={tools} back={()=>show(null)}/>
+  if(detail)return <CustomerList caption={caption} scope={{region:detail.region,rep:detail.rep??rep}} dealers={scope} reports={filtered} tools={tools} back={()=>show(null)}/>
   return <>
     <Stats data={counts(team,map)}/>
+    <ExportTools caption={[caption,allowed.length===1&&allowed[0],rep].filter(Boolean).join(' · ')} list={team.map(d=>({d,current:map.get(d.code)}))}/>
     <div className={panel}>
       <h2 className="font-bold">So sánh khu vực</h2>
       <p className="text-xs text-stone-600">Chọn khu vực hoặc TDV để xem khách hàng và duyệt ảnh. Tuần bắt đầu từ thứ Hai theo giờ Việt Nam.</p>
@@ -249,8 +274,8 @@ type ReviewTools = {
 const buckets=['Tất cả','Chưa chụp','Chờ duyệt','Đạt','Cần chụp lại'] as const
 const colors=['bg-stone-800','bg-slate-600','bg-amber-700','bg-emerald-700','bg-red-700']
 
-function CustomerList({scope,dealers,reports,tools,back}:{
-  scope:Drill;dealers:Dealer[];reports:Report[];tools:ReviewTools;back:()=>void
+function CustomerList({caption,scope,dealers,reports,tools,back}:{
+  caption:string;scope:Drill;dealers:Dealer[];reports:Report[];tools:ReviewTools;back:()=>void
 }){
   const [status,setStatus]=useState<string>('Tất cả')
   const [query,setQuery]=useState('')
@@ -318,6 +343,7 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       </div>
       <p className="text-xs leading-relaxed text-stone-500">Phân loại theo phiếu mới nhất của mỗi khách trong chương trình và thời gian đang chọn.</p>
     </div>
+    <ExportTools caption={[caption,scope.region,rep,status,query].filter(Boolean).join(' · ')} list={visible}/>
     {!visible.length&&<p role="status" className={panel+' text-sm'}>Không có khách hàng phù hợp với bộ lọc.</p>}
     <div className="grid sm:grid-cols-2 gap-3 items-start">
       {visible.slice(0,limit).map(({d,current,older})=><div className="min-w-0 space-y-2" key={d.code}>
@@ -334,4 +360,40 @@ function CustomerList({scope,dealers,reports,tools,back}:{
     </div>
     {limit<visible.length&&<button type="button" className={action} onClick={()=>setLimit(n=>n+18)}>Xem thêm khách hàng</button>}
   </>
+}
+
+
+function ExportTools({caption,list}:{caption:string;list:{d:Dealer;current?:Report}[]}){
+  const [manual,setManual]=useState('')
+  const [message,notify]=useState('')
+  useEffect(()=>{setManual('');notify('')},[caption])
+  const todo=list.filter(({current})=>!current||outcome(current.status)==='Cần chụp lại')
+  const n=list.filter(x=>x.current).length
+  const summary='POSM · '+caption+'\nĐộ phủ '+rate(n,list.length)+'% ('+n+'/'+list.length+' KH đã chụp).'
+  const text=[summary,...todo.map(({d,current})=>[
+    d.repName||d.repCode,d.code,d.name,d.district,current?.status||'Chưa chụp',current?.reviewNote
+  ].filter(Boolean).join(' · ')),...(!todo.length?['Không còn điểm cần nhắc.']:[])].join('\n')
+  async function copy(){
+    try{await navigator.clipboard.writeText(text);notify('Đã sao chép '+todo.length+' điểm cần nhắc.')}
+    catch{setManual(text);notify('Chọn nội dung bên dưới để sao chép.')}
+  }
+  function download(){
+    const fields=['Khu vực','Mã TDV','Tên TDV','Mã KH','Khách hàng','Quận/Huyện','Chương trình','Trạng thái','Lý do','Mã phiếu','Ngày gửi','Bộ lọc']
+    const data=list.map(({d,current:r})=>[d.region,d.repCode,d.repName,d.code,d.name,d.district,r?.program,r?.status||'Chưa chụp',r?.reviewNote,r?.id,r&&formatDateTimeVN(r.submittedAt),caption])
+    const escape=(v='')=>'"'+(/^[\s]*[=+\-@]/.test(v)?"'":"")+v.replaceAll('"','""')+'"'
+    const csv=[fields,...data].map(row=>row.map(escape).join(',')).join('\r\n')
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+    link.download='POSM-'+new Date().toISOString().slice(0,10)+'.csv'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  }
+  return <div className="space-y-1">
+    <div className="flex flex-wrap gap-2">
+      <button disabled={!list.length} className={action+' flex-auto'} onClick={copy}>Sao chép báo cáo nhắc TDV</button>
+      <button disabled={!list.length} className={action+' flex-auto'} onClick={download}>Tải CSV (Excel)</button>
+    </div>
+    {message&&<p role="status" className="text-xs text-muted">{message}</p>}
+    {manual&&<textarea readOnly aria-label="Nội dung nhắc TDV" className="w-full border rounded-lg p-2" value={manual} onFocus={e=>e.target.select()}/>}
+  </div>
 }

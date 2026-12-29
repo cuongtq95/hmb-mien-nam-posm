@@ -171,11 +171,11 @@ function doPost(e) {
     }
     if (b.action === 'publicHistory') return publicHistory(sheet, b.dealerCode, '', b.offset);
     if (b.action === 'dealers' || b.action === 'submit') {
-      const {programs, dealers} = catalog(db, b.action === 'submit' || b.refresh === true);
+      const {programs, dealers,config=[]} = catalog(db, b.action === 'submit' || b.refresh === true);
       if (b.action === 'submit' && !programs.includes(b.program)) {
         return reply({ok:false,error:'Chương trình không còn trong danh sách. Vui lòng tải lại danh sách.'});
       }
-      if (b.action === 'dealers') return reply({ok:true,programs,dealers:dealers.map(d => ({...d,address:''}))});
+      if (b.action === 'dealers') return reply({ok:true,programs,guides:config.map(({name,guide})=>({name,guide})),dealers:dealers.map(d => ({...d,address:''}))});
       const matches = dealers.filter(d=>d.code===b.dealerCode);
       const d = matches[0];
       if (matches.length!==1 || d.name!==b.dealerName || !REGIONS.includes(d.region) || !d.repCode || !d.repName ||
@@ -183,7 +183,7 @@ function doPost(e) {
         return reply({ok:false,error:'Phân công đã thay đổi. Tải lại danh sách và kiểm tra TDV.'});
       }
       if ((b.kind && !TYPES.includes(b.kind)) || (b.brand && !BRANDS.includes(b.brand))) return reply({ok:false,error:'Thông tin POSM không hợp lệ.'});
-      return submitReport(sheet,b,d);
+      return submitReport(sheet,b,d,config.find(p=>p.name===b.program));
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
     const wanted = new Map(b.receipts.map(r => [r.id,r.receipt]));
@@ -206,7 +206,7 @@ function doPost(e) {
 // Cache chunks fit below the 100 KB per-key limit even for Vietnamese text.
 function catalog(db, refresh) {
   const cache = CacheService.getScriptCache();
-  const key = 'catalog-v2:' + SHEET_ID;
+  const key = 'catalog-v3:' + SHEET_ID;
   if (!refresh) {
     const saved = cache.get(key);
     if (saved) {
@@ -215,12 +215,19 @@ function catalog(db, refresh) {
       if (keys.every(k => parts[k])) return JSON.parse(keys.map(k => parts[k]).join(''));
     }
   }
-  const programs = [...new Set(db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues()
-    .slice(1).map(row => row[0].trim()).filter(Boolean))];
+  const table = db.getSheetByName('ChuongTrinh').getDataRange().getDisplayValues();
+  const names = new Map();
+  for (const row of table.slice(1)) {
+    const [name,guide='',kind='',brand=''] = row.map(v=>v.trim());
+    if (!name || names.has(name)) continue;
+    names.set(name,{name,guide:guide.startsWith('Mỗi dòng cột A là một chương trình công khai.')?'':guide,
+      kind:table[0][2]==='LoaiPOSM'?kind:'',brand:table[0][3]==='NhanHang'?brand:''});
+  }
+  const programs = [...names.keys()], config = [...names.values()];
   const dealers = db.getSheetByName('DaiLy').getDataRange().getDisplayValues().slice(1)
     .map(row => row.map(v => v.trim())).filter(r => r[0] && r[1])
     .map(([code,name,province,district,region,address,repCode,repName]) => ({code,name,province,district,region,address,repCode,repName}));
-  const data = {programs,dealers};
+  const data = {programs,dealers,config};
   const chunks = JSON.stringify(data).match(/.{1,23000}/gu);
   if (chunks && chunks.length < 200) {
     const version = Utilities.getUuid();
@@ -317,7 +324,8 @@ function gpsReview(photos) {
   return flags.length ? '⚠ GPS: '+flags.join(', ')+' — Đối chiếu bảng hiệu. ' : '';
 }
 
-function submitReport(sheet,b,d) {
+function submitReport(sheet,b,d,config) {
+  const kind=config?.kind||b.kind, brand=config?.brand||b.brand;
   if (!d || typeof b.id !== 'string' || typeof b.tdvPhone !== 'string' || !/^HMB-\d{8}-\d{6}-[A-Z0-9]{4}$/.test(b.id) || !/^0[35789]\d{8}$/.test(b.tdvPhone) ||
       !b.tdvName.trim() || !Array.isArray(b.photos) || b.photos.length < 1 || b.photos.length > 3) {
     return reply({ok:false,error:'Kiểm tra đại lý, TDV và ảnh chụp.'});
@@ -356,7 +364,7 @@ function submitReport(sheet,b,d) {
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
       ThangChup:safe([...new Set(months)].sort().map(m => m.slice(5)+'/'+m.slice(0,4)).join(' · ')),
-      Region:safe(d.region),Rep:safe(d.repCode),Kind:b.kind?safe(b.kind):'',Brand:b.brand?safe(b.brand):'',Reviewer:'',Reviewed:'',
+      Region:safe(d.region),Rep:safe(d.repCode),Kind:kind?safe(kind):'',Brand:brand?safe(brand):'',Reviewer:'',Reviewed:'',
       MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(gpsReview(b.photos)+String(b.note||'')),
@@ -629,7 +637,9 @@ function management(sheet,b) {
   if (b.action==='adminRows') return tracking(sheet,role,b.known);
   if (b.action!=='review' || typeof b.id!=='string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id)) return denied();
   const reason = String(b.reason||'').trim().slice(0,500);
-  const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
+  const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='verify' ? 'Đã đối chiếu bảng hiệu' :
+    b.decision==='supplement' && reason ? 'Cần bổ sung' :
+    b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
   if (!status) return reply({ok:false,error:'Chọn hoặc nhập lý do từ chối.'});
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -641,7 +651,8 @@ function management(sheet,b) {
     const r = sheet.getRange(n,1,1,sheet.getLastColumn()).getDisplayValues()[0];
     if (r[c.MaPhieu]!==b.id || (role!==TRADE && r[c.Region]!==role)) return reply({ok:false,error:'Ngoài phạm vi duyệt.'});
     if (r[c.TrangThai]!==b.expected || r[c.PhanHoiDuyet]!==b.previous) return reply({ok:false,error:'Phiếu vừa thay đổi. Tải lại trước khi duyệt.'});
-    const note = status==='Đã duyệt' ? '' : reason;
+    if (b.decision==='verify' && !r[c.GhiChu].startsWith('⚠ GPS')) return reply({ok:false,error:'Phiếu không có cảnh báo GPS.'});
+    const note = ['reject','supplement'].includes(b.decision) ? reason : '';
     sheet.getRange(n,c.PhanHoiDuyet+1).setValue(note ? "'"+note : '');
     sheet.getRange(n,c.Reviewer+1).setValue(role);
     sheet.getRange(n,c.Reviewed+1).setValue(new Date().toISOString());

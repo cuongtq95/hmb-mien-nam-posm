@@ -52,7 +52,7 @@ Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở
 ### Cài đặt cho môi trường mới
 
 1. Tạo bảng riêng có ba tab. Dòng đầu của mỗi tab theo thứ tự sau.
-   - ChuongTrinh - TenChuongTrinh, HuongDan. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
+   - ChuongTrinh - TenChuongTrinh, HuongDan, LoaiPOSM, NhanHang (A đến D). Hướng dẫn hiển thị công khai. Hai cột cuối tùy chọn, máy chủ lấy theo chương trình khi gửi và ghi vào X, Y của NghiemThu. Nhập mỗi tên công khai vào một dòng từ A2. Xóa tên để ngừng hiển thị. Chọn Tải lại danh sách trên biểu mẫu để cập nhật.
    - DaiLy - MaDaiLy, TenDaiLy, TinhThanh, QuanHuyen, KhuVuc, DiaChi, MaTDV, TenTDV, SDTKhachHang
    - NghiemThu - Chương trình, Tháng chụp, Mã đại lý, Tên đại lý, Số ảnh, Thư mục ảnh, Trạng thái, Ảnh 1, Ảnh 2, Ảnh 3, Phản hồi duyệt, Ghi chú, Họ tên TDV, Số điện thoại, Thời gian gửi, Đợt, Mã phiếu, Tỉnh thành, Quận huyện, Địa chỉ, LinkAnhJSON, Khu vực, Mã TDV, Loại POSM, Nhãn hàng, Người duyệt, Lúc duyệt
 2. Tạo thư mục ảnh riêng tư và dự án Apps Script. Sao chép [Code.gs](apps-script/Code.gs), thay SHEET_ID và PHOTO_FOLDER trong dự án Google. Chạy setupPOSM để định dạng cột mã và số điện thoại. Sau đó chạy configureManagement từ trình biên tập để tạo tệp mã riêng, chuyển ảnh thu nhỏ cũ sang Drive. Kiểm tra bằng checkManagement.
@@ -70,9 +70,15 @@ Danh mục công khai được lưu tối đa 24 giờ để dùng ngay khi mở
 
 - Dùng mã KH duy nhất trong DaiLy. Cột E chọn Hồ Chí Minh 1, Hồ Chí Minh 2, Miền Tây, Miền Trung hoặc Nam Miền Trung Tây Nguyên. Cột G và H là mã và tên TDV duy nhất trong khu vực. Định dạng cột I là văn bản để giữ số 0. Tra cứu số di động theo đối sánh đầy đủ, không trả danh sách số cho trình duyệt.
 - Bảng NghiemThu lưu phân công khi gửi ở V và W. Với dữ liệu cũ cần điền hai cột này trước khi quản lý khu vực duyệt. Cột X và Y lưu loại POSM và nhãn hàng. Z và AA ghi phạm vi tài khoản và thời điểm duyệt trên web. Sửa tay ở G và K không thay đổi dấu vết lần duyệt web gần nhất. Luôn sắp xếp toàn bộ hàng A đến AA.
-- Mở tệp riêng "POSM - Mã quản trị riêng tư". Giữ tệp cho chủ tài khoản, chỉ cấp từng mã cho đúng quản lý. Để thu hồi mã, thay giá trị ở cột B bằng chuỗi ngẫu nhiên duy nhất dài 20 đến 100 ký tự gồm chữ Latin, chữ số, gạch dưới hoặc gạch nối. Phiên quản trị lưu trong bộ nhớ tab và cache máy chủ tối đa 4 giờ. Mỗi lần đọc hoặc duyệt đều kiểm tra lại mã. Chỉ chủ quản trị được chỉnh sửa dự án Apps Script.
+- Mở tệp riêng "POSM - Mã quản trị riêng tư". Giữ tệp cho chủ tài khoản, chỉ cấp từng mã cho đúng quản lý. Để thu hồi mã, thay giá trị ở cột B bằng chuỗi ngẫu nhiên duy nhất dài 20 đến 100 ký tự gồm chữ Latin, chữ số, gạch dưới hoặc gạch nối. Phiên quản trị lưu trong sessionStorage của tab (giữ khi tải lại trang) và cache máy chủ tối đa 4 giờ. Mỗi lần đọc hoặc duyệt đều kiểm tra lại mã. Chỉ chủ quản trị được chỉnh sửa dự án Apps Script.
 - Duyệt đạt ghi Đã duyệt vào G. Từ chối ghi Yêu cầu chụp lại và lý do công khai vào K. Giao diện đồng bộ khi mở và định kỳ 45 giây khi đang xem. Mã vùng giới hạn API quản trị. Ảnh, lịch sử và phản hồi vẫn công khai. Phân công cố định giúp tránh chọn nhầm, không xác thực danh tính người chụp.
 - Tiến độ dùng danh mục KH hiện tại và phiếu mới nhất của mỗi KH trong kỳ theo giờ Việt Nam. Tuần bắt đầu thứ Hai. Độ phủ bằng số KH đã chụp chia tổng KH. Tỷ lệ đạt và trả lại tính trên KH đã chụp. Đã duyệt, Đã đối chiếu bảng hiệu và Đã thanh toán được tính đạt. Cần bổ sung và Yêu cầu chụp lại được tính trả lại.
 - Kiểm thử bằng node tests/management.cjs và npm run build.
 
 Trong **Tiến độ**, chọn một khu vực trên biểu đồ hoặc một dòng TDV để xem khách hàng theo trạng thái. Bộ lọc chương trình và kỳ báo cáo vẫn được áp dụng. Mở ảnh thu nhỏ để xem từng ảnh gốc. Duyệt hoặc từ chối áp dụng cho toàn bộ phiếu đang mở. Nếu có nhiều phiếu, các phiếu cũ nằm ở mục **Phiếu khác trong kỳ** và không thay đổi số khách đã chụp.
+
+### Duyệt và báo cáo
+
+- Mở ảnh trong tab Duyệt. D để duyệt, T để mở lựa chọn lý do, phím trái và phải để đổi ảnh. “Duyệt & mở phiếu kế tiếp” chuyển tới phiếu chờ phía sau theo bộ lọc hiện tại.
+- “Cần bổ sung” yêu cầu lý do công khai và tính vào nhóm cần chụp lại. “Đã đối chiếu bảng hiệu” chỉ áp dụng với cảnh báo GPS và được tính là Đạt.
+- Tiến độ xuất CSV theo danh sách đang lọc, mỗi khách hàng một dòng theo phiếu mới nhất. Sao chép báo cáo để tự gửi qua Zalo. Danh sách nhắc chỉ gồm khách hàng chưa chụp hoặc cần chụp lại.

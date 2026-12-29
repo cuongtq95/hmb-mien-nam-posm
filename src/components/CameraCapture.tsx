@@ -69,6 +69,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   onFinishToReview,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
+  const [locatingAddress,setLocatingAddress]=useState('')
   const addressJobs = useRef(new Map<string, AbortController>());
   useLayoutEffect(() => {
     const jobs = addressJobs.current;
@@ -214,6 +215,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const indoor = !!gps && gps.accuracy > 50;
   const elapsed = () => Math.floor(performance.now() - started);
   const gpsReady = usableFix(gps && { ...gps, waitedMs: indoorAllowed ? elapsed() : 0 }, Date.now());
+  const shutterLabel=gpsReady?'Chụp':gps&&indoor&&gps.accuracy<=150&&!indoorAllowed
+    ? 'Đợi '+Math.max(1,Math.ceil((5000-elapsed())/1000))+'s…':'Đợi GPS…'
   const hint = gpsReady ? indoor
     ? `GPS ±${Math.ceil(gps!.accuracy)} m · Chụp rõ bảng hiệu để đối chiếu`
     : 'Chụp rõ kệ POSM và bảng hiệu cửa hàng'
@@ -413,11 +416,12 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     if (rawCtx && navigator.onLine) {
       const controller = new AbortController();
       addressJobs.current.set(id, controller);
+      setLocatingAddress(id);
       const timeout = window.setTimeout(() => controller.abort(), 3000);
       resolvePhotoAddress(position, shot.capturedAt, controller.signal).then(address => {
         if (!controller.signal.aborted) onAddress(stamp(raw, address));
       }).catch(() => { /* The GPS-stamped copy is already usable. */ })
-        .finally(() => { window.clearTimeout(timeout); addressJobs.current.delete(id); });
+        .finally(() => { window.clearTimeout(timeout); addressJobs.current.delete(id); setLocatingAddress(prev=>prev===id?'':prev); });
     }
     setIsFlashing(true);
     window.setTimeout(() => setIsFlashing(false), 120);
@@ -545,8 +549,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           />
         )}
 
+        {pendingPhoto&&<p role="status" className="absolute top-2 inset-x-2 z-30 rounded-lg bg-black/80 py-1 text-xs text-center">
+          {pendingPhoto.address?'Đã cập nhật địa chỉ Maps':locatingAddress===pendingPhoto.id?'Đang cập nhật địa chỉ Maps…':'Đã lưu tọa độ GPS'}
+        </p>}
         {pendingPhoto && pendingPhoto.gps.accuracy > 50 && (
-          <div className="absolute top-2 inset-x-2 z-30 rounded-xl bg-amber-300 text-stone-900 p-2 text-xs font-bold text-center">
+          <div className="absolute top-10 inset-x-2 z-30 rounded-xl bg-amber-300 text-stone-900 p-2 text-xs font-bold text-center">
             GPS ±{Math.ceil(pendingPhoto.gps.accuracy)} m · Cần đối chiếu bảng hiệu
           </div>
         )}
@@ -689,7 +696,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   <span className="w-[66px] h-[66px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center shadow-md">
                     <span className="w-full h-full rounded-full bg-white group-hover:bg-[#FCE8E9] group-active:scale-90 transition-all" />
                   </span>
-                  <span className="text-[11px] font-bold text-white">Chụp</span>
+                  <span className="text-[11px] font-bold text-white">{shutterLabel}</span>
                 </button>
               </div>
 
@@ -830,7 +837,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                   <span className="w-[64px] h-[64px] rounded-full border-[3.5px] border-white p-1 flex items-center justify-center shadow-md">
                     <span className="w-full h-full rounded-full bg-white group-hover:bg-[#FCE8E9] group-active:scale-90 transition-all" />
                   </span>
-                  <span className="text-[11px] font-bold text-white">Chụp</span>
+                  <span className="text-[11px] font-bold text-white">{shutterLabel}</span>
                 </button>
               </div>
 

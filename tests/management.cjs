@@ -67,6 +67,14 @@ assert.equal(rows[2][10],"'Ảnh mờ")
 assert(!api('review',{...payload,token:trade}).ok)
 assert(api('review',{...payload,id:'HMB-0'}).ok)
 assert.equal(rows[1][6],'Đã duyệt')
+const change={...payload,id:'HMB-0',expected:'Đã duyệt'}
+assert(!api('review',{...change,decision:'verify'}).ok)
+assert(!api('review',{...change,decision:'supplement'}).ok)
+rows[1][11]='⚠ GPS ±70 m'
+assert(api('review',{...change,decision:'verify'}).ok)
+assert.equal(rows[1][6],'Đã đối chiếu bảng hiệu')
+assert(api('review',{...change,expected:rows[1][6],decision:'supplement',reason:'Thiếu ảnh bảng hiệu'}).ok)
+assert.equal(rows[1][6],'Cần bổ sung')
 ctx.adminKeys=()=>[[roles[0],'updated'.repeat(6)]]
 assert.equal(api('review',{...payload,token:trade}).expired,true)
 api('logout',{token});assert(!api('adminRows',{token}).ok)

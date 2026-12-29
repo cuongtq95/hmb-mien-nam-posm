@@ -68,8 +68,8 @@ function mergeSubmissions(remoteList: PosmSubmission[], localList: PosmSubmissio
   );
 }
 
-type Catalog = { dealers: Dealer[]; programs: string[] };
-const catalogKey = 'posm:catalog:v2:' + APPS_SCRIPT_URL;
+type Catalog = { guides?: {name:string;guide:string}[]; dealers: Dealer[]; programs: string[] };
+const catalogKey = 'posm:catalog:v3:' + APPS_SCRIPT_URL;
 let pendingCatalog: Promise<Catalog> | undefined;
 
 export function savedCatalog(): Catalog | null {
@@ -121,7 +121,7 @@ async function loadCatalog(refresh: boolean): Promise<Catalog> {
     throw new Error(json.error || 'Dữ liệu danh sách đại lý trả về không hợp lệ.');
   }
   if (!Array.isArray(json.programs)) throw new Error('Không tải được danh sách chương trình.');
-  return { dealers: json.dealers, programs: json.programs };
+  return { guides:json.guides, dealers: json.dealers, programs: json.programs };
 }
 
 // No persistent copies of other users' images. Share one request per photo across dialogs.

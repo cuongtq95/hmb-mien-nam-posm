@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, X, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PosmSubmission } from '../types/posm';
 import { loadPhotoDataUrl } from '../services/localStorageDb';
 import { fetchReportPhoto, forgetPhoto, isDemoMode } from '../services/posmApi';
@@ -28,6 +28,8 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
   const subtitle = [...new Set([item.program, item.period]
     .map(value => (value || '').normalize('NFC'))
     .map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean))].join(' · ');
+  const touch=useRef<{x:number;y:number}|null>(null)
+  const lastSwipe=useRef(0)
   const photo = item.photos[index];
   const count = Math.min(3, item.photoCount);
 
@@ -79,6 +81,11 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
     <dialog ref={dialog} aria-label="Xem ảnh nghiệm thu"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onKeyDown={e => {
+        if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement||e.metaKey||e.ctrlKey||e.altKey||e.nativeEvent.isComposing||e.repeat)return
+        if(!e.repeat && ['d','t'].includes(e.key.toLowerCase())){
+          const action=e.key.toLowerCase()==='d'?'approve':'reject'
+          dialog.current?.querySelector<HTMLButtonElement>('[data-shortcut="'+action+'"]')?.click()
+        }
         if (e.key === 'ArrowRight') select(index + 1);
         if (e.key === 'ArrowLeft') select(index - 1);
       }}
@@ -90,11 +97,24 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             <h2 className="text-sm font-bold line-clamp-2">{dealerName} <span className="whitespace-nowrap">({item.dealerCode})</span></h2>
             <p className="text-xs text-stone-600 line-clamp-2">{subtitle}</p>
           </div>
+          {src&&!error&&<a href={src} download={item.id+'-'+(index+1)+'.jpg'} aria-label="Tải ảnh gốc" className="p-2.5"><Download size={19}/></a>}
           <button type="button" aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className="p-3 disabled:opacity-40"
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
           <button type="button" aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
-        <div className="flex-1 overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
+        <div onTouchStart={e=>{
+          const p=e.touches[0]
+          touch.current=!zoom&&e.touches.length===1?{x:p.clientX,y:p.clientY}:null
+        }} onTouchEnd={e=>{
+          const start=touch.current
+          touch.current=null
+          if(!start||zoom)return
+          const dx=e.changedTouches[0].clientX-start.x
+          if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.y)*1.5){
+            lastSwipe.current=Date.now()
+            select(index+(dx<0?1:-1))
+          }
+        }} className="flex-1 overflow-auto overscroll-contain min-h-0 bg-stone-950 text-white">
           {error ? (
             <div className="text-center p-8 text-sm" role="alert">
               <p>Không tải được ảnh {index + 1}. Hãy kiểm tra kết nối hoặc liên hệ người quản lý phiếu.</p>
@@ -108,7 +128,17 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             </div>
           ) : src ? (
             <img decoding="async" src={src} alt={`Ảnh nghiệm thu ${index + 1}`} onError={() => setError(true)}
-              onClick={() => setZoom(!zoom)}
+              onClick={e=>{
+                if(Date.now()-lastSwipe.current<350)return
+                const image=e.currentTarget, box=image.parentElement!
+                if(zoom){setZoom(false);return}
+                const rect=image.getBoundingClientRect()
+                const scale=Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight)
+                const x=.5+(e.clientX-rect.left-rect.width/2)/(image.naturalWidth*scale)
+                const y=.5+(e.clientY-rect.top-rect.height/2)/(image.naturalHeight*scale)
+                setZoom(true)
+                requestAnimationFrame(()=>box.scrollTo(image.width*x-box.clientWidth/2,image.height*y-box.clientHeight/2))
+              }}
               className={zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full h-full object-contain cursor-zoom-in'} />
           ) : (
             <div role="status" className="relative flex h-full items-center justify-center text-sm">

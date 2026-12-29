@@ -30,7 +30,7 @@ import {
   saveTdvProfile,
 } from './services/localStorageDb';
 
-import { Field, Session } from './components/Field';
+import { Session, useReports, outcome } from './components/Field';
 const Management = lazy(() => import('./components/Management').then(m=>({default:m.Management})));
 const LookupView = lazy(() => import('./components/LookupView').then(m => ({ default: m.LookupView })));
 
@@ -43,7 +43,24 @@ export function App() {
   // Dealers catalog
   const [initial] = useState(savedCatalog);
   const [programs, setPrograms] = useState<string[]>(initial?.programs ?? []);
-  const [session,setSession] = useState<Session>();
+  const [guides,setGuides]=useState(initial?.guides??[])
+  const [session,setSession]=useState<Session|undefined>(()=>{
+    try{
+      const saved=JSON.parse(sessionStorage.getItem('posm:manager')||'null')
+      if(saved?.token&&saved.expiresAt>Date.now())return saved
+    }catch{/* storage unavailable */}
+  })
+  useEffect(()=>{
+    try{
+      if(session)sessionStorage.setItem('posm:manager',JSON.stringify(session))
+      else sessionStorage.removeItem('posm:manager')
+    }catch{/* in-memory fallback */}
+    if(!session)return
+    const timer=setTimeout(()=>setSession(undefined),Math.max(0,session.expiresAt-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[session])
+  const reports=useReports(session,()=>setSession(undefined),!!session)
+  const pending=reports.rows?.filter(r=>outcome(r.status)==='Chờ duyệt').length
   const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [catalogNotice,setCatalogNotice] = useState('');
@@ -88,6 +105,7 @@ export function App() {
       if (version !== catalogVersion.current) return;
       setDealers(catalog.dealers);
       setPrograms(catalog.programs);
+      setGuides(catalog.guides??[]);
       if(refresh){
         const sample = catalog.dealers.length > 0 && catalog.dealers.every(d=>/^DEMO\d+$/i.test(d.code));
         const source = demoMode ? 'Demo ngoại tuyến' : sample ? 'Google Sheets · Đại lý mẫu' : 'Google Sheets';
@@ -119,6 +137,9 @@ export function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const sending = useRef(false);
   const [hydrated, setHydrated] = useState(false);
+  useEffect(()=>{
+    if(hydrated&&!identity&&programs.length===1&&program!==programs[0])setProgram(programs[0])
+  },[hydrated,identity,program,programs])
 
   useEffect(() => {
     let active = true;
@@ -247,7 +268,7 @@ export function App() {
       setRestored(false);
       setDraftError('');
       setLastSubmitted(submission);
-      setProgram('');
+      // Keep the selected program for the next stop.
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
       setNote('');
@@ -352,8 +373,8 @@ export function App() {
         >
           {([['nghiem-thu','Chụp ảnh'],['tra-cuu','Tra cứu'],['duyet','Duyệt'],['dashboard','Tiến độ']] as const).map(([key,label])=>
             <button type="button" role="tab" key={key} aria-selected={activeTab===key}
-              className={'flex-1 sm:flex-none px-1 sm:px-5 py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
-              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}</button>)}
+              className={'flex-1 sm:flex-none px-0.5 sm:px-5 max-[375px]:text-xs whitespace-nowrap py-3 text-[13px] sm:text-base font-bold border-b-[3px] '+(activeTab===key?'text-red-700 border-red-700':'text-stone-600 border-transparent')}
+              onClick={()=>{if(key==='tra-cuu')mountLookup(true);setActiveTab(key)}}>{label}{key==='duyet'&&session&&pending!=null&&<span aria-hidden="true" className="ml-1 text-xs">({pending})</span>}</button>)}
         </div>
       </nav>
 
@@ -384,6 +405,8 @@ export function App() {
             program={program}
             period={period}
             programs={programs}
+            guide={guides.find(g=>g.name===program)?.guide}
+            returning={!!lastSubmitted||localHistory.length>0}
             onChangeProgram={setProgram}
             onSelectDealer={changeDealer}
             photoCount={capturedPhotos.length}
@@ -431,7 +454,6 @@ export function App() {
 
         {lookupMounted && <Activity mode={activeTab==='tra-cuu'?'visible':'hidden'}>
           <Suspense fallback={<p role="status">Đang mở tra cứu…</p>}>
-            <Field dealers={dealers} loadingCatalog={isLoadingDealers} program="" programs={programs} open={openPhoto} retake={retake}/>
             <LookupView retake={retake}
               loadingCatalog={isLoadingDealers}
               key={historyJump}
@@ -449,7 +471,7 @@ export function App() {
           </Suspense>
         </Activity>}
         {(activeTab==='duyet'||activeTab==='dashboard')&&<Suspense fallback={<p>Đang mở quản lý…</p>}>
-          <Management {...{dealers,programs,session,setSession}} dashboard={activeTab==='dashboard'}/>
+          <Management {...{dealers,programs,session,setSession,reports}} dashboard={activeTab==='dashboard'}/>
         </Suspense>}
       </main>
 

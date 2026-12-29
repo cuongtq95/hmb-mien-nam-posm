@@ -1,4 +1,4 @@
-import { Field } from './Field';
+import { DealerList, useReports, outcome } from './Field';
 import React from 'react';
 import { Store, User, RefreshCw, Camera, Images, ArrowRight, Check, Info } from 'lucide-react';
 import { Dealer } from '../types/posm';
@@ -6,6 +6,8 @@ import { DealerCombobox } from './DealerCombobox';
 import { isValidVietnamPhone } from '../utils/format';
 
 interface AcceptanceFormProps {
+  guide?:string;
+  returning:boolean;
   demoMode:boolean;
   dealers: Dealer[];
   refreshing: boolean;
@@ -31,7 +33,7 @@ interface AcceptanceFormProps {
 }
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
-  dealers, demoMode,
+  dealers, demoMode, guide, returning,
   refreshing, catalogNotice,
   isLoadingDealers,
   dealerError,
@@ -52,6 +54,10 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   onDiscardPhotos,
   onContinue,
 }) => {
+  const progress=useReports()
+  const current=selectedDealer && program && progress.rows?.find(r=>r.program===program && r.dealerCode===selectedDealer.code)
+  const status=outcome(current?current.status:undefined)
+  const [expanded,expand]=React.useState(!returning)
   const isNameValid = tdvName.trim().length >= 2;
   const isPhoneValid = isValidVietnamPhone(tdvPhone);
   const hasPhotos = photoCount > 0;
@@ -60,7 +66,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const canContinue = Boolean(programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
 
   return (
-    <section aria-labelledby="acceptance-heading" className="space-y-3 sm:space-y-4">
+    <section aria-labelledby="acceptance-heading" className="space-y-2 sm:space-y-4 max-sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <h1
           id="acceptance-heading"
@@ -89,6 +95,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
           {programs.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
+        {guide&&<p className="mt-2 text-sm whitespace-pre-line text-stone-700"><strong>Yêu cầu chụp</strong> · {guide}</p>}
         {!isLoadingDealers && !dealerError && !programs.length && (
           <p role="status" className="mt-2 text-sm text-[#6B5E5E]">Chưa có chương trình. Vui lòng liên hệ quản lý.</p>
         )}
@@ -100,7 +107,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
       {/* 2-column form cards on desktop, vertical stack on mobile */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-start">
         {/* Card 1: Dealer Selection */}
-        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3.5 sm:p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3 sm:p-5 space-y-2 sm:space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
@@ -140,7 +147,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           )}
           {!selectedDealer ? (
             <>
-            {!demoMode&&<Field dealers={dealers} loadingCatalog={isLoadingDealers} onRepChange={onChangeTdvName} program={program} onSelect={onSelectDealer}/>}
+            {!demoMode&&<DealerList progress={progress} dealers={dealers} loadingCatalog={isLoadingDealers} onRepChange={onChangeTdvName} program={program} onSelect={onSelectDealer}/>}
             <DealerCombobox
               id="accept-dealer-search"
               label="Hoặc tìm khách hàng trực tiếp"
@@ -174,6 +181,12 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 </div>
               </div>
 
+              {program&&!demoMode&&<p role="status" className={'rounded-lg p-2 text-sm font-medium '+(status==='Cần chụp lại'?'bg-red-100 text-red-900':status==='Đạt'?'bg-emerald-50 text-emerald-900':'bg-white text-stone-700')}>
+                {progress.error||(!progress.rows?(navigator.onLine?'Đang kiểm tra phiếu…':'Chưa kiểm tra được khi ngoại tuyến.'):
+                  status==='Đạt'?'Điểm bán này đã có phiếu Đạt trong chương trình đang chọn.':
+                  status==='Cần chụp lại'?((current&&current.status==='Cần bổ sung'?'Cần bổ sung: ':'Cần chụp lại: ')+(current&&current.reviewNote||'Liên hệ quản lý để biết lý do.')):
+                  status==='Chờ duyệt'?'Đã gửi phiếu, đang chờ duyệt.':'Chưa chụp trong chương trình này.')}
+              </p>}
               <div className="pt-1">
                 <button
                   type="button"
@@ -188,7 +201,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         </div>
 
         {/* Card 2: TDV Information */}
-        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3.5 sm:p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#EAE0E0] shadow-[0_1px_3px_rgba(24,16,16,0.04)] p-3 sm:p-5 space-y-2 sm:space-y-4">
           <div className="flex items-center gap-2">
             <span className="w-8 h-8 rounded-xl bg-[#FFF5F5] border border-[#F6D4D6] flex items-center justify-center text-[#C8161D]">
               <User className="w-4 h-4" aria-hidden="true" />
@@ -196,7 +209,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             <h2 className="text-base font-bold text-[#1F1A1A]">Thông tin TDV</h2>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-2 sm:space-y-3.5">
             <div>
               <label
                 htmlFor="tdv-name-input"
@@ -257,11 +270,11 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
               <textarea
                 id="tdv-note-input"
                 readOnly={hasPhotos}
-                rows={2}
+                rows={1}
                 value={note}
                 onChange={(e) => onChangeNote(e.target.value)}
                 placeholder="Ví dụ đã đặt standee trước cửa"
-                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
+                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-y"
               />
             </div>
           </div>
@@ -279,23 +292,19 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
             Bỏ ảnh và sửa thông tin
           </button>
         </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
-          <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="max-w-[56ch] text-xs sm:text-sm text-[#4F4343] leading-relaxed">
-            Gửi <strong className="font-semibold text-[#1F1A1A]">1 đến 3 ảnh</strong> cho mỗi phiếu. Chụp rõ kệ POSM và tên cửa hàng. Nếu tên cửa hàng khó đọc, hãy chụp thêm bảng hiệu.
-          </p>
+      ) : null}
+      <div className="rounded-xl border border-[#EAE0E0] bg-white px-3">
+        <button type="button" aria-expanded={expanded} aria-controls="capture-rules" onClick={()=>expand(!expanded)} className="flex items-center gap-2 min-h-11 w-full text-sm font-semibold">
+          <Info size={16} className="text-red-700"/>Quy định chụp &amp; GPS <span className="ml-auto">{expanded?'▴':'▾'}</span>
+        </button>
+        <div id="capture-rules" hidden={!expanded} className="text-sm text-stone-700 space-y-2 pb-3 max-w-[62ch]">
+          <p>Gửi 1 đến 3 ảnh rõ POSM và tên cửa hàng. Chụp thêm bảng hiệu nếu cần.</p>
+          <p>GPS ≤ 50 m được chụp ngay. Trên 50 đến 150 m, đợi 5 giây và chụp rõ bảng hiệu. Khi có mạng, Google Maps nhận tọa độ để ước tính địa chỉ.</p>
+          <p className="text-amber-900">Ai cũng có thể tra bằng SĐT TDV và xem ảnh, tên, SĐT, vị trí, địa chỉ và ghi chú in trên ảnh.</p>
         </div>
-      )}
-
-      <p className="text-xs leading-relaxed text-[#6B5E5E]">
-        GPS ≤ 50 m cho phép chụp ngay. Trên 50 m đến 150 m, đợi 5 giây và chụp rõ bảng hiệu. Khi có mạng, tọa độ được gửi tới Google Maps để ước tính địa chỉ.
-      </p>
-      <p className="text-sm text-[#92400E] bg-amber-50 rounded-xl p-3">
-        <strong>Ảnh sẽ được công khai khi gửi.</strong> Ai cũng có thể tra cứu bằng SĐT TDV và xem ảnh, kể cả tên, số điện thoại TDV, vị trí, địa chỉ và ghi chú in trên ảnh.
-      </p>
-      {/* Primary Action CTA */}
-      <div className="space-y-2 pt-1">
+      </div>
+      <div className="space-y-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:bg-white max-sm:border-t max-sm:border-stone-200 max-sm:px-3 max-sm:pt-2 max-sm:pb-[max(.5rem,env(safe-area-inset-bottom))]">
+        <p className="text-center text-xs text-amber-900 font-medium">Ảnh và thông tin trên ảnh sẽ công khai khi gửi.</p>
         <button
           type="button"
           onClick={onContinue}
@@ -303,7 +312,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           className={`w-full min-h-[52px] px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
             canContinue
               ? 'bg-[#C8161D] hover:bg-[#A81117] text-white shadow-sm active:scale-[0.99]'
-              : 'bg-[#E7D4D5] text-[#9A7E7F] cursor-not-allowed'
+              : 'bg-[#E7D4D5] text-[#635151] cursor-not-allowed'
           }`}
         >
           <ActionIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -312,7 +321,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
         </button>
 
         {!canContinue && (
-          <p className="text-center text-xs text-[#7D6E6E]">
+          <p className="hidden sm:block text-center text-xs text-muted">
             Chọn chương trình và khách hàng, sau đó nhập SĐT TDV hợp lệ để mở camera.
           </p>
         )}
