@@ -155,7 +155,7 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
           <span>Ảnh {index + 1}/{count}</span>
           <button type="button" className="p-3 text-red-700 disabled:opacity-30" disabled={index + 1 >= count} onClick={() => select(index + 1)}>Ảnh sau</button>
         </div>
-        {children&&<div className="shrink-0 max-h-[38dvh] overflow-y-auto px-3 pb-3 space-y-2 text-sm">{children}</div>}
+        {children&&<div className="shrink-0 max-h-[38dvh] has-[textarea]:max-h-[54dvh] overflow-y-auto overscroll-contain scroll-pb-16 px-3 pb-3 space-y-2 text-sm">{children}</div>}
         {photo?.note && <p className="px-4 pb-3 text-sm max-h-20 overflow-auto break-words">{photo.note}</p>}
       </div>
     </dialog>

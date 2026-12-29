@@ -91,8 +91,10 @@ function Decision({row,session,expired,onSaved,onNext}:ReviewTools & {row:Report
       {reject&&<div className="space-y-2">
         <div className="flex gap-1 flex-wrap">{['Thiếu ảnh bảng hiệu','Không rõ tên nhà thuốc','Ảnh mờ','Ảnh ngược sáng','Thiếu sản phẩm','Sai vị trí trưng bày'].map(r=><button type="button" className="bg-stone-100 rounded-lg p-2 text-xs" key={r} onClick={()=>setReason(r)}>{r}</button>)}</div>
         <textarea maxLength={500} className="w-full border rounded-lg p-2" placeholder="Lý do công khai cho TDV" value={reason} onChange={e=>setReason(e.target.value)}/>
-        <button type="button" className={action} disabled={!reason.trim()||busy} onClick={()=>send('reject')}>Yêu cầu chụp lại</button>
-        <button type="button" className={action+' ml-1'} disabled={!reason.trim()||busy} onClick={()=>send('supplement')}>Cần bổ sung</button>
+        <div className="grid grid-cols-2 gap-2 bg-white pt-1 in-[dialog]:sticky in-[dialog]:bottom-0">
+          <button type="button" className={action+' px-1'} disabled={!reason.trim()||busy} onClick={()=>send('reject')}>Yêu cầu chụp lại</button>
+          <button type="button" className={action+' px-1'} disabled={!reason.trim()||busy} onClick={()=>send('supplement')}>Cần bổ sung</button>
+        </div>
       </div>}
   </>
 }
@@ -119,7 +121,7 @@ function Board({reports,session,setSession,dealers,programs,dashboard,expired}:P
   },[notice])
   const tools:ReviewTools={session,expired,onSaved:(id,status,note)=>{
     onSaved(id,status,note)
-    announce('Đã lưu · '+outcome(status)+' · '+id)
+    announce('Đã lưu · '+status+' · '+id)
   }}
   const [detail,show]=useState<Drill|null>(null)
   useEffect(()=>{if(!dashboard)show(null)},[dashboard])
