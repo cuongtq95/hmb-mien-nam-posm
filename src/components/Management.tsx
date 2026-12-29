@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Dealer } from '../types/posm'
 import { formatDateTimeVN, normalizeText } from '../utils/format'
 import { isDemoMode, PosmApiError, request } from '../services/posmApi'
-import { PhotoStrip } from './PhotoStrip'
+import { PhotoStrip, warmPreviews } from './PhotoStrip'
 import { action,Badge,counts,latest,outcome,panel,rate,regions,Report,Select,Session,Stats,useReports } from './Field'
 
 const progressLabels = ['Chụp / KH','Độ phủ','Đạt','Tồn','Trả lại / đã chụp']
@@ -34,16 +34,16 @@ export function Management(props:Props) {
 }
 
 function Review({row,customer,...tools}:ReviewTools & {row:Report;customer?:Dealer}){
-  const [index,preview]=useState<number|null>(null)
+  const [gallery,preview]=useState<{index:number;thumbs?:string[]}|null>(null)
   return <article className={panel+' text-sm break-words'}>
     <div className="flex justify-between gap-2 items-start"><strong>{row.dealerName}</strong><span className="shrink-0"><Badge status={row.status}/></span></div>
     <p className="text-xs text-stone-600">{row.dealerCode} · {row.region} · {customer?.repCode===row.repCode && customer?.repName ? customer.repName+' · ' : ''}{row.repCode}<br/>{formatDateTimeVN(row.submittedAt)} · {row.id}</p>
     <p>{[row.program,row.kind,row.brand].filter(Boolean).join(' · ')}</p>
-    <PhotoStrip item={row} onOpen={(_,i)=>preview(i)}/>
+    <PhotoStrip item={row} onOpen={(item,index)=>preview({index,thumbs:item.thumbs})}/>
     {row.warning&&<p className="text-amber-900 bg-amber-50 p-2 rounded-lg">{row.warning}</p>}
     {row.reviewNote&&<p>{row.reviewNote}</p>}
     <Decision row={row} {...tools}/>
-    {index!==null&&<PhotoLightboxModal submission={row} startIndex={index} onClose={()=>preview(null)}>
+    {gallery&&<PhotoLightboxModal submission={{...row,thumbs:gallery.thumbs}} startIndex={gallery.index} onClose={()=>preview(null)}>
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>Duyệt cả phiếu · {row.photoCount} ảnh</span><Badge status={row.status}/>
       </div>
@@ -140,6 +140,8 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     groups.get(key)!.push(d)
   }
   const ranking=[...groups.values()].map(list=>({d:list[0],...counts(list,map)})).sort((a,b)=>b.coverage-a.coverage||b.approved-a.approved)
+  const firstReviews=JSON.stringify(dashboard?[]:queue.slice(0,4).map(r=>r.id))
+  useEffect(()=>{warmPreviews(JSON.parse(firstReviews))},[firstReviews])
   return <section className="space-y-4">
     <div className={panel}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -275,6 +277,8 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       return {d,current,older,label:outcome(current?.status)}
     })
   const visible=customers.filter(x=>status==='Tất cả'||x.label===status)
+  const firstPhotos=JSON.stringify(visible.slice(0,7).flatMap(x=>x.current?[x.current.id]:[]).slice(0,5))
+  useEffect(()=>{warmPreviews(JSON.parse(firstPhotos))},[firstPhotos])
   const card=(row:Report,d:Dealer)=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={d} {...tools}/>
   return <>
     <div className={panel}>
