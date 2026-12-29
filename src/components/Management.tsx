@@ -140,11 +140,11 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
         <button type="button" className="text-sm text-stone-600" onClick={()=>{setSession();void request({action:'logout',token:session.token}).catch(()=>{})}}>Đăng xuất</button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {all&&<Select title="Khu vực" values={regions} value={area} onChange={setArea}/>}
-        <Select title="Chương trình" values={[...new Set([...programs,...(rows||[]).map(r=>r.program||'').filter(Boolean)])]} value={program} onChange={pick}/>
-        <Select title="Theo ngày gửi" values={['Ngày','Tuần','Tháng']} value={mode} onChange={period}/>
-        {mode&&<label className="text-xs font-semibold text-stone-600 min-w-0">Ngày trong kỳ<input type="date" className="mt-1 w-full min-h-11 border rounded-xl px-1 text-sm" value={date} onChange={e=>setDate(e.target.value)}/></label>}
-        {!dashboard&&<Select title="Trạng thái" values={['Chờ duyệt','Đạt','Cần chụp lại']} value={status} onChange={choose}/>}
+        {all&&<div className="min-w-0 max-sm:col-span-full"><Select title="Khu vực" values={regions} value={area} onChange={setArea}/></div>}
+        <div className="min-w-0 max-sm:col-span-full"><Select title="Chương trình" values={[...new Set([...programs,...(rows||[]).map(r=>r.program||'').filter(Boolean)])]} value={program} onChange={pick}/></div>
+        <div className={dashboard && !mode ? 'min-w-0 max-sm:col-span-full' : 'min-w-0'}><Select title="Theo ngày gửi" values={['Ngày','Tuần','Tháng']} value={mode} onChange={period}/></div>
+        {mode&&<label className="text-xs font-semibold text-stone-600 min-w-0">Ngày trong kỳ<input type="date" className="mt-1 w-full min-w-0 h-11 border border-stone-200 bg-white rounded-xl px-2 text-sm font-normal text-stone-900" value={date} onChange={e=>setDate(e.target.value)}/></label>}
+        {!dashboard&&<div className={mode ? 'min-w-0 max-sm:col-span-full' : 'min-w-0'}><Select title="Trạng thái" values={['Chờ duyệt','Đạt','Cần chụp lại']} value={status} onChange={choose}/></div>}
       </div>
       {error&&<p role="alert">{error}</p>}
     </div>
