@@ -109,6 +109,9 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     onSaved(id,status,note)
     announce('Đã lưu · '+outcome(status)+' · '+id)
   }}
+  const [detail,show]=useState<Drill|null>(null)
+  useEffect(()=>{if(!dashboard)show(null)},[dashboard])
+  const [repKey,setRepKey]=useState('')
   const [area,setArea]=useState('')
   const [program,pick]=useState('')
   const [mode,period]=useState('')
@@ -118,13 +121,18 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   const all=session.role==='Trade Marketing'
   const allowed=all?regions:[session.role]
   const scope=dealers.filter(d=>allowed.includes(d.region))
-  const team=scope.filter(d=>!area||area===d.region)
+  const regional=scope.filter(d=>!area||area===d.region)
+  const reps=new Map(regional.filter(d=>d.repCode).map(d=>[JSON.stringify([d.region,d.repCode]),d]))
+  const selected=reps.get(repKey)
+  const team=regional.filter(d=>!selected||(d.region===selected.region&&d.repCode===selected.repCode))
+  const region=selected?.region||area
   const filtered=(rows||[]).filter(r=>(!program||r.program===program)&&inPeriod(r.submittedAt,mode,date))
   const visible=filtered.filter(r=>!area||area===r.region)
   const customersByCode=new Map(team.map(d=>[d.code,d]))
   const assigned=new Map(team.map(d=>[d.code,d.region]))
   const map=latest(visible.filter(r=>assigned.get(r.dealerCode)===r.region))
-  const queue=visible.filter(r=>!status||outcome(r.status)===status)
+  const queue=visible.filter(r=>(!status||outcome(r.status)===status)&&
+    (!selected||(r.region===selected.region&&r.repCode===selected.repCode)))
   const groups=new Map<string,Dealer[]>()
   for(const d of team){
     const key=d.region+'/'+d.repCode
@@ -140,7 +148,14 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
         <button type="button" className="text-sm text-stone-600" onClick={()=>{setSession();void request({action:'logout',token:session.token}).catch(()=>{})}}>Đăng xuất</button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {all&&<div className="min-w-0 max-sm:col-span-full"><Select title="Khu vực" values={regions} value={area} onChange={setArea}/></div>}
+        {all&&<div className="min-w-0 max-sm:col-span-full"><Select title="Khu vực" values={regions} value={area} onChange={v=>{setArea(v);setRepKey('');show(null);more(24)}}/></div>}
+        {all&&(!dashboard||!detail)&&<label className="min-w-0 max-sm:col-span-full text-xs font-semibold text-stone-600">TDV phụ trách
+          <select className="mt-1 w-full font-normal min-h-11 bg-white rounded-xl px-2 border border-stone-200 text-sm text-stone-900"
+            value={selected?repKey:''} onChange={e=>{setRepKey(e.target.value);more(24)}}>
+            <option value="">Tất cả TDV</option>
+            {[...reps].map(([key,d])=><option key={key} value={key}>{d.repName} · {d.repCode}</option>)}
+          </select>
+        </label>}
         <div className="min-w-0 max-sm:col-span-full"><Select title="Chương trình" values={[...new Set([...programs,...(rows||[]).map(r=>r.program||'').filter(Boolean)])]} value={program} onChange={pick}/></div>
         <div className={dashboard && !mode ? 'min-w-0 max-sm:col-span-full' : 'min-w-0'}><Select title="Theo ngày gửi" values={['Ngày','Tuần','Tháng']} value={mode} onChange={period}/></div>
         {mode&&<label className="text-xs font-semibold text-stone-600 min-w-0">Ngày trong kỳ<input type="date" className="mt-1 w-full min-w-0 h-11 border border-stone-200 bg-white rounded-xl px-2 text-sm font-normal text-stone-900" value={date} onChange={e=>setDate(e.target.value)}/></label>}
@@ -151,7 +166,7 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     {notice&&<div role="status" className="sticky top-[76px] z-20 flex justify-between items-center gap-2 shadow-sm rounded-xl bg-emerald-50 px-3 text-sm text-emerald-900">
       <span className="break-all">{notice}</span><button type="button" className="min-h-11 shrink-0" onClick={()=>announce('')}>Đóng</button>
     </div>}
-    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{team,map,allowed:area?[area]:allowed,scope,filtered,ranking,tools}}/>:<>
+    {!rows?<p>Đang đồng bộ…</p>:dashboard?<Dashboard key={area} {...{detail,show,team,map,allowed:region?[region]:allowed,scope,filtered,ranking,tools,rep:selected?.repCode}}/>:<>
       <h2 className="font-bold">Duyệt ảnh · {queue.length} phiếu</h2>
       <div className="grid sm:grid-cols-2 gap-3 items-start">
         {queue.slice(0,limit).map(row=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={customersByCode.get(row.dealerCode)} {...tools}/>)}
@@ -161,12 +176,13 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
   </section>
 }
 
-function Dashboard({team,map,allowed,scope,filtered,ranking,tools}:{
+function Dashboard({detail,show,team,map,allowed,scope,filtered,ranking,tools,rep}:{
+  detail:Drill|null;show:(target:Drill|null)=>void;rep?:string
   tools:ReviewTools
   team:Dealer[];map:Map<string,Report>;allowed:string[];scope:Dealer[];filtered:Report[]
   ranking:(ReturnType<typeof counts>&{d:Dealer})[]
 }){
-  const [detail,show]=useState<Drill|null>(null)
+
   const repId=(d:Dealer)=>'rep-'+encodeURIComponent(d.region)+'-'+encodeURIComponent(d.repCode||'')
   const origin=useRef<{id:string;y:number}|null>(null)
   function drill(target:Drill,id:string){
@@ -179,14 +195,14 @@ function Dashboard({team,map,allowed,scope,filtered,ranking,tools}:{
     window.scrollTo(0,origin.current.y)
     origin.current=null
   },[detail])
-  if(detail)return <CustomerList scope={detail} dealers={scope} reports={filtered} tools={tools} back={()=>show(null)}/>
+  if(detail)return <CustomerList scope={{region:detail.region,rep:detail.rep??rep}} dealers={scope} reports={filtered} tools={tools} back={()=>show(null)}/>
   return <>
     <Stats data={counts(team,map)}/>
     <div className={panel}>
       <h2 className="font-bold">So sánh khu vực</h2>
       <p className="text-xs text-stone-600">Chọn khu vực hoặc TDV để xem khách hàng và duyệt ảnh. Tuần bắt đầu từ thứ Hai theo giờ Việt Nam.</p>
       {allowed.map(region=>{
-        const data=counts(scope.filter(d=>d.region===region),latest(filtered.filter(r=>r.region===region)))
+        const data=counts(team.filter(d=>d.region===region),map)
         return <button type="button" key={region} id={"region-"+region.replaceAll(" ","-")} aria-label={"Xem khách hàng khu vực "+region} onClick={e=>drill({region},e.currentTarget.id)} className="block w-full text-left space-y-1 rounded-xl px-2 py-2 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600">
           <span className="flex items-center gap-2 text-sm font-semibold">{region} · {data.done}/{data.total} KH<ChevronRight size={17} className="ml-auto shrink-0 text-red-700" aria-hidden/></span>
           {[data.coverage,data.approved].map((pct,i)=><span key={i} className="flex items-center gap-2 text-xs">
