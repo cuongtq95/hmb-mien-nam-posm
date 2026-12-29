@@ -35,8 +35,27 @@ export function Badge({status}:{status?:string}) {
   const color={'Chưa chụp':'bg-stone-100 text-stone-600','Đạt':'bg-emerald-50 text-emerald-800','Chờ duyệt':'bg-amber-50 text-amber-800','Cần chụp lại':'bg-red-50 text-red-800'}[name]
   return <span className={'inline-block text-xs font-semibold rounded-lg px-2 py-1 '+color}>{status==='Cần bổ sung'?status:name}</span>
 }
-export function Followup({row,retake}:{row:PosmSubmission;retake:Retake}) {
+// Compare full results before applying date, text or status filters.
+export function newerSubmissions(rows:PosmSubmission[]) {
+  const group=(r:PosmSubmission)=>JSON.stringify([r.dealerCode,r.program])
+  const newest=new Map<string,PosmSubmission>()
+  for(const r of rows){
+    if(!r.program||!Number.isFinite(Date.parse(r.submittedAt)))continue
+    const key=group(r),prev=newest.get(key)
+    if(!prev||Date.parse(r.submittedAt)>Date.parse(prev.submittedAt))newest.set(key,r)
+  }
+  return (r:PosmSubmission)=>{
+    const next=newest.get(group(r))
+    return next&&Date.parse(next.submittedAt)>Date.parse(r.submittedAt)?next:undefined
+  }
+}
+
+export function Followup({row,retake,newer}:{row:PosmSubmission;retake:Retake;newer?:PosmSubmission}) {
   if(outcome(row.status)!=='Cần chụp lại') return null
+  if(newer)return <div className="text-xs text-stone-600 mt-2 break-words space-y-1">
+    {row.reviewNote&&<p>Phản hồi cũ · {row.reviewNote}</p>}
+    <p>Đã gửi lại · {formatDateTimeVN(newer.submittedAt).slice(0,16)} <Badge status={newer.status}/></p>
+  </div>
   return <div className="text-sm text-red-800 mt-2 break-words"><p>{row.reviewNote || 'Liên hệ quản lý để bổ sung lý do.'}</p>
     <button type="button" className={action+' mt-1'} onClick={()=>retake(row)}>Chụp lại</button></div>
 }

@@ -1,5 +1,5 @@
 import { getLocalSubmissions, persistReviewUpdates } from '../services/localStorageDb';
-import {Followup,Retake,useTeam} from './Field';
+import {Followup,newerSubmissions,Retake,useTeam} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { History, X, ExternalLink } from 'lucide-react';
@@ -183,6 +183,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
     };
   }, [isOpen]);
 
+  const newer=React.useMemo(()=>newerSubmissions(shared?items:[...items,...localRows]),[shared,items,localRows])
   if (!isOpen) return null;
   const codes=new Set(regional.filter(d=>!rep||d.repCode===rep).map(d=>d.code))
   const months = [...new Set(items.flatMap(row => row.publicMonths ?? []))]
@@ -278,7 +279,7 @@ export const LocalHistoryModal: React.FC<LocalHistoryModalProps> = ({
                     {item.program && <p className="text-xs text-stone-600">{item.program}</p>}
                     <ReportHeading item={item} />
 
-                    <Followup row={item} retake={retake}/>
+                    <Followup newer={newer(item)} row={item} retake={retake}/>
                     {item.note && (
                       <p className="text-xs text-[#5E5050] line-clamp-2">{item.note}</p>
                     )}

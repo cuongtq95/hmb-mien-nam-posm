@@ -1,5 +1,5 @@
 import { ReportHeading } from './ReportHeading';
-import {Field,Followup,Retake,outcome} from './Field';
+import {Field,Followup,newerSubmissions,Retake,outcome} from './Field';
 import { PhotoStrip } from './PhotoStrip';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -94,6 +94,9 @@ export const LookupView: React.FC<LookupViewProps> = ({
   const [phoneResults, setPhoneResults] = useState<PosmSubmission[]>([]);
   const [isLoadingPhone, setIsLoadingPhone] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  const newerDealer=useMemo(()=>newerSubmissions(dealerResults),[dealerResults])
+  const newerPhone=useMemo(()=>newerSubmissions(phoneResults),[phoneResults])
 
   // Keep past programs selectable even if they have been removed from the catalog.
   const [program, setProgram] = useState('');
@@ -521,7 +524,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                     {item.note}
                                   </p>
                                 )}
-                                <Followup row={item} retake={retake}/>
+                                <Followup newer={newerDealer(item)} row={item} retake={retake}/>
                                 {item.reviewNote && outcome(item.status)!=="Cần chụp lại" && (
                                   <p className="inline-flex items-start gap-1 text-xs font-medium text-[#9A3412] bg-[#FFF7ED] px-2 py-1 rounded-lg">
                                     <MessageSquare className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -857,7 +860,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                                                     {sub.note}
                                                   </p>
                                                 )}
-                                                <Followup row={sub} retake={retake}/>
+                                                <Followup newer={newerPhone(sub)} row={sub} retake={retake}/>
                                                 {sub.reviewNote && outcome(sub.status)!=="Cần chụp lại" && (
                                                   <p className="text-xs font-medium text-[#9A3412]">
                                                     Phản hồi: {sub.reviewNote}
