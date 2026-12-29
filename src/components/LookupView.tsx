@@ -620,7 +620,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                   setPhoneResults([]);
                 }}
                 placeholder="Nhập SĐT TDV"
-                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 tabular-nums"
+                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 tabular-nums"
               />
               <button
                 type="submit"
@@ -727,7 +727,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
                           value={resultQuery}
                           onChange={(e) => setResultQuery(e.target.value)}
                           placeholder="Tên, mã hoặc chương trình"
-                          className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
+                          className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15"
                         />
                       </div>
                     </div>
@@ -867,7 +867,7 @@ export const LookupView: React.FC<LookupViewProps> = ({
 
                                   {isExpanded && (
                                     <div className="border-t border-[#F0E6E6] bg-[#FCF9F9]/50">
-                                      <div className="px-4 sm:px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#8C7B7B]">
+                                      <div className="px-4 sm:px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                                         Các phiếu trong đợt
                                       </div>
                                       <ul className="divide-y divide-[#F3ECEC]">

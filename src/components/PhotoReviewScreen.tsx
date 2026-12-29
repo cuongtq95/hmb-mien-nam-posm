@@ -178,7 +178,7 @@ export const PhotoReviewScreen: React.FC<PhotoReviewScreenProps> = ({
                 disabled={isSubmitting}
                 aria-label={`Ghi chú ảnh ${index + 1}`}
                 placeholder="Ghi chú ảnh"
-                className="w-full px-2.5 py-2 rounded-lg border border-[#E5DADA] text-xs text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D]"
+                className="w-full px-2.5 py-2 rounded-lg border border-[#E5DADA] text-xs text-[#1F1A1A] focus:outline-none focus:border-[#C8161D]"
               />
             </div>
           </div>

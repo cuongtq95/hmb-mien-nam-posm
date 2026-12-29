@@ -218,7 +218,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={tdvName}
                 onChange={(e) => onChangeTdvName(e.target.value)}
                 placeholder={demoMode?"Nhập họ tên TDV":"Chưa chọn TDV"}
-                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
+                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
               />
               {!demoMode&&<p id="tdv-name-hint" className="mt-1 text-xs text-stone-500">Tự điền khi chọn TDV hoặc đại lý.</p>}
             </div>
@@ -239,7 +239,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={tdvPhone}
                 onChange={(e) => onChangeTdvPhone(e.target.value)}
                 placeholder="Ví dụ 0901234567"
-                className={`read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:ring-2 transition-all tabular-nums ${
+                className={`read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border bg-white text-sm text-[#1F1A1A] focus:outline-none focus:ring-2 transition-all tabular-nums ${
                   tdvPhone.trim().length > 0 && !isPhoneValid
                     ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/15'
                     : 'border-[#DFD5D5] focus:border-[#C8161D] focus:ring-[#C8161D]/15'
@@ -266,7 +266,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
                 value={note}
                 onChange={(e) => onChangeNote(e.target.value)}
                 placeholder="Ví dụ đã đặt standee trước cửa"
-                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
+                className="read-only:bg-stone-50 read-only:text-stone-600 read-only:focus:border-[#DFD5D5] read-only:focus:ring-0 w-full px-3.5 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all resize-none"
               />
             </div>
           </div>
@@ -287,8 +287,8 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
       ) : (
         <div className="bg-white rounded-2xl border border-[#EAE0E0] p-4 flex items-start gap-3">
           <Info className="w-4 h-4 text-[#C8161D] shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-xs sm:text-sm text-[#4F4343] leading-relaxed">
-            Mỗi lần nghiệm thu được gửi <strong className="font-semibold text-[#1F1A1A]">1 đến 3 ảnh</strong>. Ảnh cần thể hiện rõ kệ trưng bày POSM và tên cửa hàng. Nếu một ảnh đã đủ thông tin, bạn có thể gửi ngay. Nếu chưa thấy rõ tên cửa hàng, vui lòng chụp thêm ảnh bảng hiệu để đối chiếu.
+          <p className="max-w-[56ch] text-xs sm:text-sm text-[#4F4343] leading-relaxed">
+            Gửi <strong className="font-semibold text-[#1F1A1A]">1 đến 3 ảnh</strong> cho mỗi phiếu. Chụp rõ kệ POSM và tên cửa hàng. Nếu tên cửa hàng khó đọc, hãy chụp thêm bảng hiệu.
           </p>
         </div>
       )}

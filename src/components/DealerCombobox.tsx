@@ -142,7 +142,7 @@ export const DealerCombobox: React.FC<DealerComboboxProps> = ({
             setIsOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full min-h-[46px] pl-10 pr-9 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] placeholder:text-[#9A8C8C] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
+          className="w-full min-h-[46px] pl-10 pr-9 py-2.5 rounded-xl border border-[#DFD5D5] bg-white text-sm text-[#1F1A1A] focus:outline-none focus:border-[#C8161D] focus:ring-2 focus:ring-[#C8161D]/15 transition-all"
         />
         {query && (
           <button

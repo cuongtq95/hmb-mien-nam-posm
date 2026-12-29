@@ -460,7 +460,7 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="py-6 px-4 text-center text-xs text-[#8C7B7B]">
+      <footer className="py-6 px-4 text-center text-xs text-muted">
         POSM - HMB Miền Nam
       </footer>
 
