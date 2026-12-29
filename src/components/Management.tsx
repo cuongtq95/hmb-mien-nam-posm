@@ -140,7 +140,7 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     groups.get(key)!.push(d)
   }
   const ranking=[...groups.values()].map(list=>({d:list[0],...counts(list,map)})).sort((a,b)=>b.coverage-a.coverage||b.approved-a.approved)
-  const firstReview=dashboard?undefined:queue[0]?.id
+  const firstReview=dashboard||queue[0]?.thumbs?.length?undefined:queue[0]?.id
   useEffect(()=>{if(firstReview)warmPreviews([firstReview])},[firstReview])
   return <section className="space-y-4">
     <div className={panel}>
@@ -277,7 +277,7 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       return {d,current,older,label:outcome(current?.status)}
     })
   const visible=customers.filter(x=>status==='Tất cả'||x.label===status)
-  const firstPhoto=visible.find(x=>x.current)?.current?.id
+  const firstPhoto=visible.slice(0,5).find(x=>x.current&&!x.current.thumbs?.length)?.current?.id
   useEffect(()=>{
     if(!firstPhoto)return
     // Skip transient selections while changing region and representative.

@@ -50,12 +50,21 @@ export function useReports(session?:Session,expired?:()=>void) {
   useEffect(()=>{
     if(isDemoMode()){setRows([]);return}
     let active=true, busy=false
+    const previews=new Map<string,string[]>()
     const poll=async()=>{
       if(document.hidden || busy || !navigator.onLine) return
       busy=true
       try {
-        const res=await request(session?{action:'adminRows',token:session.token}:{action:'progress'},AbortSignal.timeout(30000))
-        if(active){setRows(res.items.map((r:Report)=>({...r,photos:[],period:r.period||''})));setError('')}
+        const res=await request(session?{action:'adminRows',token:session.token,known:[...previews.keys()]}:{action:'progress'},AbortSignal.timeout(30000))
+        if(active){
+          const next=res.items.map((r:Report)=>({
+            ...r,photos:[],period:r.period||'',thumbs:r.thumbs??previews.get(r.id)
+          }))
+          previews.clear()
+          if(session)for(const r of next.slice(0,120))if(r.thumbs?.length)previews.set(r.id,r.thumbs)
+          setRows(next)
+          setError('')
+        }
       }catch(e){
         if(active){
           if(e instanceof PosmApiError && e.expired)expired?.()

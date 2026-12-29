@@ -1,6 +1,77 @@
 const SHEET_ID = 'YOUR_SPREADSHEET_ID';
 const PHOTO_FOLDER = 'YOUR_PRIVATE_FOLDER_ID';
 
+// Private rolling index for 48 recent JPEGs. Drive remains authoritative.
+// Slot keys are bounded even when concurrent uploads overlap.
+function rememberPreview(id,data) {
+  if (!id || !previewJpeg(data)) return;
+  try {
+    const store = PropertiesService.getScriptProperties();
+    const slot = (Number(store.getProperty('thumbCursor')) || 0) % 48;
+    store.setProperties({['thumbSlot'+slot]:JSON.stringify([id,data]),thumbCursor:String((slot+1)%48)});
+  } catch (_) { /* optional accelerator */ }
+}
+
+function primeAdminPreviews() {
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName('NghiemThu');
+  const c = reportColumns(sheet);
+  const n = sheet.getLastRow()-1;
+  if (!n) return;
+  const slots = {};
+  let count = 0;
+  for (const [raw] of sheet.getRange(2,c.LinkAnhJSON+1,n,1).getValues().reverse()) {
+    if (count===48) break;
+    for (const p of previewRefs(raw)) {
+      if (count===48) break;
+      if (!p.preview) continue;
+      const src = loadPreview(p);
+      if (src) slots['thumbSlot'+count++] = JSON.stringify([p.preview,src]);
+    }
+  }
+  slots.thumbCursor = '0';
+  PropertiesService.getScriptProperties().setProperties(slots);
+  console.log('Indexed thumbnails: '+count);
+}
+
+function previewRefs(raw) {
+  try { return JSON.parse(raw).slice(0,3).filter(p=>p && typeof p==='object'); }
+  catch (_) { return []; }
+}
+
+function inlineAdminPreviews(items,links,known) {
+  const skip = new Set(Array.isArray(known) ? known.slice(0,120) : []);
+  const refs = new Map();
+  const keys = new Set();
+  for (const row of items.slice(0,120)) {
+    if (skip.has(row.id)) continue;
+    const photos = previewRefs(links.get(row));
+    if (!photos.length || photos.length!==row.photoCount) continue;
+    refs.set(row,photos);
+    photos.forEach(p=>{if(p.preview) keys.add('preview:'+p.preview);});
+  }
+  if (!refs.size) return;
+  const hits = keys.size ? CacheService.getScriptCache().getAll([...keys]) : {};
+  if ([...keys].some(k=>!hits[k])) {
+    const props = PropertiesService.getScriptProperties().getProperties();
+    for (let i=0;i<48;i++) {
+      const value = props['thumbSlot'+i];
+      if (!value) continue;
+      const [id,data] = JSON.parse(value);
+      const key = 'preview:'+id;
+      if (keys.has(key)) hits[key] = data;
+    }
+  }
+  let budget = 320000;
+  for (const [row,photos] of refs) {
+    const thumbs = photos.map(p=>previewJpeg(p.preview ? hits['preview:'+p.preview] : p.thumb));
+    const size = thumbs.join('').length;
+    if (size<=budget && thumbs.every(Boolean)) {
+      row.thumbs = thumbs;
+      budget -= size;
+    }
+  }
+}
+
 function setupPOSM() {
   const db = SpreadsheetApp.openById(SHEET_ID);
   if (DriveApp.getFolderById(PHOTO_FOLDER).getSharingAccess() !== DriveApp.Access.PRIVATE) throw Error('Kiểm tra quyền riêng tư thư mục');
@@ -493,6 +564,7 @@ function savePreview(data,id,files) {
   const image = dir.createFile(Utilities.newBlob(Utilities.base64Decode(data),'image/jpeg',id+'.thumb.jpg'));
   files.push(image);
   CacheService.getScriptCache().put('preview:'+image.getId(),data,21600);
+  rememberPreview(image.getId(),data);
   return image.getId();
 }
 
@@ -554,7 +626,7 @@ function management(sheet,b) {
   if (b.action==='logout') { cache.remove(key); return reply({ok:true}); }
   const [role,hash] = JSON.parse(cache.get(key)||'[]');
   if (!role || !adminHashes(b.action==='review').some(([r,k])=>r===role && hash===k)) return denied();
-  if (b.action==='adminRows') return tracking(sheet,role);
+  if (b.action==='adminRows') return tracking(sheet,role,b.known);
   if (b.action!=='review' || typeof b.id!=='string' || !/^HMB-[A-Za-z0-9-]{1,64}$/.test(b.id)) return denied();
   const reason = String(b.reason||'').trim().slice(0,500);
   const status = b.decision==='approve' ? 'Đã duyệt' : b.decision==='reject' && reason ? 'Yêu cầu chụp lại' : '';
@@ -579,7 +651,8 @@ function management(sheet,b) {
   } finally { lock.releaseLock(); }
 }
 
-function tracking(sheet,role) {
+function tracking(sheet,role,known) {
+  const links = new Map();
   const c = reportColumns(sheet);
   const items = [];
   for (const r of sheet.getDataRange().getDisplayValues().slice(1)) {
@@ -589,9 +662,13 @@ function tracking(sheet,role) {
       region:r[c.Region],repCode:r[c.Rep],kind:r[c.Kind],brand:r[c.Brand],
       photoCount:Number(r[c.SoAnh]),reviewNote:r[c.PhanHoiDuyet],
       warning:role && r[c.GhiChu].startsWith('⚠ GPS') ? r[c.GhiChu].split('bảng hiệu.')[0]+'bảng hiệu.' : ''});
+    if (role) links.set(items[items.length-1],r[c.LinkAnhJSON]);
   }
   items.reverse().sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
-  if (role) return reply({ok:true,role,items});
+  if (role) {
+    try { inlineAdminPreviews(items,links,known); } catch (_) { /* use previews endpoint */ }
+    return reply({ok:true,role,items});
+  }
   const seen = new Set();
   const latest = items.filter(item=>{
     const k=JSON.stringify([item.dealerCode,item.program]);
