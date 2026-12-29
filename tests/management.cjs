@@ -71,3 +71,14 @@ ctx.adminKeys=()=>[[roles[0],'updated'.repeat(6)]]
 assert.equal(api('review',{...payload,token:trade}).expired,true)
 api('logout',{token});assert(!api('adminRows',{token}).ok)
 console.log('PASS regional review, scope, conflict, validation, logout')
+
+const dealer={code:'D1',name:'Test',region:roles[0],repName:'Demo',repCode:'TDV01'}
+ctx.SpreadsheetApp.openById=()=>({getSheetByName:()=>db})
+ctx.catalog=()=>({programs:['P'],dealers:[dealer]})
+ctx.submitReport=()=>({ok:true})
+const send=extra=>ctx.doPost({postData:{contents:JSON.stringify({action:'submit',program:'P',dealerCode:'D1',dealerName:'Test',tdvName:'Demo',repCode:'TDV01',region:roles[0],...extra})}})
+assert(send({}).ok)
+assert(send({kind:'Standee',brand:'BioAmicus'}).ok)
+assert(!send({program:''}).ok)
+assert(!send({repCode:'other'}).ok)
+console.log('PASS program only, legacy drafts, program and assignment checks')

@@ -44,8 +44,6 @@ export function App() {
   const [initial] = useState(savedCatalog);
   const [programs, setPrograms] = useState<string[]>(initial?.programs ?? []);
   const [session,setSession] = useState<Session>();
-  const [kind,setKind] = useState('');
-  const [brand,setBrand] = useState('');
   const [program, setProgram] = useState('');
   const [dealers, setDealers] = useState<Dealer[]>(initial?.dealers ?? []);
   const [catalogNotice,setCatalogNotice] = useState('');
@@ -114,7 +112,7 @@ export function App() {
     saveTdvProfile({ name: tdvName, phone: tdvPhone });
   }, [tdvName, tdvPhone]);
 
-  const [identity, setIdentity] = useState<DraftIdentity | null>(null);
+  const [identity, setIdentity] = useState<(DraftIdentity & {kind?: string; brand?: string}) | null>(null);
   const [draftError, setDraftError] = useState('');
   const [restored, setRestored] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -130,17 +128,15 @@ export function App() {
     latestDraft().then(draft => {
       if (active) setLocalHistory(getLocalSubmissions());
       if (!active || !draft?.photos.length) return;
-      setIdentity({ id: draft.id, retryKey: draft.retryKey });
+      setIdentity({ id: draft.id, retryKey: draft.retryKey, kind: draft.kind, brand: draft.brand });
       setProgram(draft.program);
-      setKind(draft.kind || '');
-      setBrand(draft.brand || '');
       setSelectedDealer(draft.dealer);
       setTdvName(draft.tdvName);
       setTdvPhone(draft.tdvPhone);
       setNote(draft.note);
       setCapturedPhotos(draft.photos);
       setRestored(true);
-      setCaptureStage(draft.kind && draft.brand ? 'review' : 'form');
+      setCaptureStage('review');
     }).catch(() => {
       if (active) setDraftError('Không đọc được bản nháp. Kiểm tra bộ nhớ trình duyệt.');
     }).finally(() => {
@@ -160,14 +156,14 @@ export function App() {
     if (!identity || !selectedDealer) return;
     let active = true;
     setSaved(false);
-    saveDraft({ ...identity, kind, brand, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
+    saveDraft({ ...identity, program, period, dealer: selectedDealer, tdvName, tdvPhone, note, photos: capturedPhotos })
       .then(() => {
         if (active) { setSaved(true); setDraftError(''); }
       }).catch(() => {
         if (active) setDraftError('Không lưu được bản nháp. Đừng đóng trang trước khi gửi thành công.');
       });
     return () => { active = false; };
-  }, [identity, kind, brand, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
+  }, [identity, selectedDealer, program, period, tdvName, tdvPhone, note, capturedPhotos]);
 
   // Older drafts predate assignment and product fields. Require confirmation before submitting.
   useEffect(()=>{
@@ -238,7 +234,7 @@ export function App() {
     setSubmitError(null);
     try {
       const submission = await submitPosmReport({
-        ...identity, kind, brand,
+        ...identity,
         program,
         period,
         dealer: selectedDealer,
@@ -251,7 +247,7 @@ export function App() {
       setRestored(false);
       setDraftError('');
       setLastSubmitted(submission);
-      setProgram(''); setKind(''); setBrand('');
+      setProgram('');
       setLocalHistory(getLocalSubmissions());
       setCapturedPhotos([]);
       setNote('');
@@ -273,8 +269,6 @@ export function App() {
     if (!demoMode) setTdvName(dealer?.repName || '');
     if (retake) {
       setProgram(retake.program || '');
-      setKind(retake.kind || '');
-      setBrand(retake.brand || '');
     }
     setCaptureStage('form');
     setActiveTab('nghiem-thu');
@@ -322,7 +316,7 @@ export function App() {
           dealer={selectedDealer}
           tdvName={tdvName}
           tdvPhone={tdvPhone}
-          program={[program,kind,brand].filter(Boolean).join(' · ')}
+          program={program}
           generalNote={note}
           existingPhotos={capturedPhotos}
           maxPhotos={3}
@@ -377,7 +371,7 @@ export function App() {
         )}
         {activeTab === 'nghiem-thu' && captureStage === 'form' && (
           <AcceptanceForm
-            {...{kind,brand,setKind,setBrand,demoMode}}
+            demoMode={demoMode}
             dealers={dealers}
             isLoadingDealers={isLoadingDealers}
             refreshing={refreshing && manualRefresh}
@@ -408,7 +402,7 @@ export function App() {
             tdvName={tdvName}
             tdvPhone={tdvPhone}
             note={note}
-            program={[program,kind,brand,selectedDealer.region,selectedDealer.repCode].filter(Boolean).join(' · ')}
+            program={[program,selectedDealer.region,selectedDealer.repCode].filter(Boolean).join(' · ')}
             period={period}
             photos={capturedPhotos}
             isSubmitting={isSubmitting}

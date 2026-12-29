@@ -182,7 +182,7 @@ function doPost(e) {
           b.repCode!==d.repCode || b.region!==d.region || b.tdvName!==d.repName) {
         return reply({ok:false,error:'Phân công đã thay đổi. Tải lại danh sách và kiểm tra TDV.'});
       }
-      if (!TYPES.includes(b.kind) || !BRANDS.includes(b.brand)) return reply({ok:false,error:'Chọn loại POSM và nhãn hàng.'});
+      if ((b.kind && !TYPES.includes(b.kind)) || (b.brand && !BRANDS.includes(b.brand))) return reply({ok:false,error:'Thông tin POSM không hợp lệ.'});
       return submitReport(sheet,b,d);
     }
     if (b.action !== 'statuses' || !Array.isArray(b.receipts) || b.receipts.length > 100) return reply({ok:false});
@@ -356,7 +356,7 @@ function submitReport(sheet,b,d) {
     const safe = value => "'" + String(value||'').slice(0,5000);
     const values = {
       ThangChup:safe([...new Set(months)].sort().map(m => m.slice(5)+'/'+m.slice(0,4)).join(' · ')),
-      Region:safe(d.region),Rep:safe(d.repCode),Kind:safe(b.kind),Brand:safe(b.brand),Reviewer:'',Reviewed:'',
+      Region:safe(d.region),Rep:safe(d.repCode),Kind:b.kind?safe(b.kind):'',Brand:b.brand?safe(b.brand):'',Reviewer:'',Reviewed:'',
       MaPhieu:b.id, Dot:safe(period), MaDaiLy:safe(d.code), TenDaiLy:safe(d.name),
       TinhThanh:safe(d.province), QuanHuyen:safe(d.district), DiaChi:safe(d.address),
       HoTenTDV:safe(b.tdvName), SoDienThoai:safe(b.tdvPhone), GhiChu:safe(gpsReview(b.photos)+String(b.note||'')),

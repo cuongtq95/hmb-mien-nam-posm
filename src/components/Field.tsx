@@ -5,8 +5,6 @@ import { formatDateTimeVN } from '../utils/format'
 import { PhotoStrip } from './PhotoStrip'
 
 export const regions = ['Hồ Chí Minh 1','Hồ Chí Minh 2','Miền Tây','Miền Trung','Nam Miền Trung Tây Nguyên']
-export const kinds = ['Kệ trưng bày','Standee','Hanger','Decal','Khác']
-export const brands = ['BioAmicus','Ferrolip','Biolizin','Nebiolina','Hymega']
 export const panel = 'bg-white rounded-2xl p-4 sm:p-5 border border-[#EAE0E0] space-y-3 min-w-0'
 export const action = 'rounded-xl px-3 py-2 min-h-11 text-sm font-semibold bg-red-50 text-red-800 disabled:opacity-50'
 export type Report = PosmSubmission & {region:string;repCode:string;warning?:string}

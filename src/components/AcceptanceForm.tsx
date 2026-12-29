@@ -1,4 +1,4 @@
-import { Field, Select, kinds, brands } from './Field';
+import { Field } from './Field';
 import React from 'react';
 import { Store, User, RefreshCw, Camera, Images, ArrowRight, Check, Info } from 'lucide-react';
 import { Dealer } from '../types/posm';
@@ -6,8 +6,7 @@ import { DealerCombobox } from './DealerCombobox';
 import { isValidVietnamPhone } from '../utils/format';
 
 interface AcceptanceFormProps {
-  kind:string; brand:string; demoMode:boolean;
-  setKind:(s:string)=>void; setBrand:(s:string)=>void;
+  demoMode:boolean;
   dealers: Dealer[];
   refreshing: boolean;
   catalogNotice: string;
@@ -32,7 +31,7 @@ interface AcceptanceFormProps {
 }
 
 export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
-  dealers, kind, brand, setKind, setBrand, demoMode,
+  dealers, demoMode,
   refreshing, catalogNotice,
   isLoadingDealers,
   dealerError,
@@ -58,7 +57,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
   const hasPhotos = photoCount > 0;
   const ActionIcon = hasPhotos ? Images : Camera;
   const dealerActive = !selectedDealer || dealers.some(d => d.code === selectedDealer.code && d.name === selectedDealer.name && (demoMode || (!!d.repCode && d.repCode===selectedDealer.repCode && d.repName===tdvName && d.region===selectedDealer.region)));
-  const canContinue = Boolean(kind && brand && programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
+  const canContinue = Boolean(programs.includes(program) && dealerActive && selectedDealer && isNameValid && isPhoneValid);
 
   return (
     <section aria-labelledby="acceptance-heading" className="space-y-3 sm:space-y-4">
@@ -90,10 +89,6 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
           {hasPhotos && !programs.includes(program) && <option value={program}>{program}</option>}
           {programs.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Select title="Loại POSM *" value={kind} values={kinds} empty="Chọn loại" onChange={setKind} disabled={hasPhotos && Boolean(kind)}/>
-          <Select title="Nhãn hàng *" value={brand} values={brands} empty="Chọn nhãn" onChange={setBrand} disabled={hasPhotos && Boolean(brand)}/>
-        </div>
         {!isLoadingDealers && !dealerError && !programs.length && (
           <p role="status" className="mt-2 text-sm text-[#6B5E5E]">Chưa có chương trình. Vui lòng liên hệ quản lý.</p>
         )}
@@ -318,7 +313,7 @@ export const AcceptanceForm: React.FC<AcceptanceFormProps> = ({
 
         {!canContinue && (
           <p className="text-center text-xs text-[#7D6E6E]">
-            Chọn chương trình, loại POSM, nhãn hàng, khách hàng và nhập SĐT TDV hợp lệ để mở Camera.
+            Chọn chương trình và khách hàng, sau đó nhập SĐT TDV hợp lệ để mở camera.
           </p>
         )}
       </div>
