@@ -143,7 +143,7 @@ export function useTeam(dealers:Dealer[],key:string,history=false,onRepChange?:(
   const regional=dealers.filter(d=>d.region===area)
   const reps=new Map(regional.filter(d=>d.repCode).map(d=>[d.repCode!,d.repName]))
   const controls=(
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <Select title="Khu vực" values={regions} value={area} empty={history?"Tất cả":"Chọn khu vực"} onChange={v=>{update(v,'');onRepChange?.('')}}/>
       <label className="text-xs font-semibold text-stone-600 min-w-0">TDV phụ trách
         <select className="font-normal w-full mt-1 rounded-xl border border-stone-200 min-h-11 text-sm px-2" value={rep} disabled={!area} onChange={e=>{const code=e.target.value;update(area,code);onRepChange?.(reps.get(code)||'')}}>
