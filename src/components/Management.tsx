@@ -35,19 +35,20 @@ export function Management(props:Props) {
 
 function Review({row,customer,...tools}:ReviewTools & {row:Report;customer?:Dealer}){
   const [gallery,preview]=useState<{index:number;thumbs?:string[]}|null>(null)
+  const warning=row.warning?.replace(/bảng hiệu/g,'bảng\u00a0hiệu')
   return <article className={panel+' text-sm break-words'}>
     <div className="flex justify-between gap-2 items-start"><strong>{row.dealerName}</strong><span className="shrink-0"><Badge status={row.status}/></span></div>
     <p className="text-xs text-stone-600">{row.dealerCode} · {row.region} · {customer?.repCode===row.repCode && customer?.repName ? customer.repName+' · ' : ''}{row.repCode}<br/>{formatDateTimeVN(row.submittedAt)} · {row.id}</p>
     <p>{[row.program,row.kind,row.brand].filter(Boolean).join(' · ')}</p>
     <PhotoStrip item={row} onOpen={(item,index)=>preview({index,thumbs:item.thumbs})}/>
-    {row.warning&&<p className="text-amber-900 bg-amber-50 p-2 rounded-lg">{row.warning}</p>}
+    {warning&&<p className="text-balance text-amber-900 bg-amber-50 p-2 rounded-lg">{warning}</p>}
     {row.reviewNote&&<p>{row.reviewNote}</p>}
     <Decision row={row} {...tools}/>
     {gallery&&<PhotoLightboxModal submission={{...row,thumbs:gallery.thumbs}} startIndex={gallery.index} onClose={()=>preview(null)}>
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>Duyệt cả phiếu · {row.photoCount} ảnh</span><Badge status={row.status}/>
       </div>
-      {row.warning&&<p className="text-amber-800">{row.warning}</p>}
+      {warning&&<p className="text-balance text-amber-800">{warning}</p>}
       {row.reviewNote&&<p>{row.reviewNote}</p>}
       <Decision row={row} {...tools} onSaved={(...args)=>{preview(null);tools.onSaved(...args)}}/>
     </PhotoLightboxModal>}
