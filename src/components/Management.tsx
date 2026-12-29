@@ -140,8 +140,8 @@ function Board({session,setSession,dealers,programs,dashboard,expired}:Props&{se
     groups.get(key)!.push(d)
   }
   const ranking=[...groups.values()].map(list=>({d:list[0],...counts(list,map)})).sort((a,b)=>b.coverage-a.coverage||b.approved-a.approved)
-  const firstReviews=JSON.stringify(dashboard?[]:queue.slice(0,4).map(r=>r.id))
-  useEffect(()=>{warmPreviews(JSON.parse(firstReviews))},[firstReviews])
+  const firstReview=dashboard?undefined:queue[0]?.id
+  useEffect(()=>{if(firstReview)warmPreviews([firstReview])},[firstReview])
   return <section className="space-y-4">
     <div className={panel}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -277,8 +277,13 @@ function CustomerList({scope,dealers,reports,tools,back}:{
       return {d,current,older,label:outcome(current?.status)}
     })
   const visible=customers.filter(x=>status==='Tất cả'||x.label===status)
-  const firstPhotos=JSON.stringify(visible.slice(0,7).flatMap(x=>x.current?[x.current.id]:[]).slice(0,5))
-  useEffect(()=>{warmPreviews(JSON.parse(firstPhotos))},[firstPhotos])
+  const firstPhoto=visible.find(x=>x.current)?.current?.id
+  useEffect(()=>{
+    if(!firstPhoto)return
+    // Skip transient selections while changing region and representative.
+    const timer=window.setTimeout(()=>warmPreviews([firstPhoto]),100)
+    return ()=>window.clearTimeout(timer)
+  },[firstPhoto])
   const card=(row:Report,d:Dealer)=><Review key={JSON.stringify([row.id,row.status,row.reviewNote])} row={row} customer={d} {...tools}/>
   return <>
     <div className={panel}>

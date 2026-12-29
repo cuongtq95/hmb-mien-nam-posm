@@ -39,8 +39,10 @@ function enqueue(id: string, show?: Handler) {
 // Keep in-flight downloads across tab switches. Prioritize mounted cards over speculative work.
 async function flush() {
   timer = undefined;
-  const batch = [...jobs].filter(([,j]) => !j.running)
-    .sort(([,a],[,b]) => b.listeners.size - a.listeners.size).slice(0, 5);
+  const waiting = [...jobs].filter(([,j]) => !j.running)
+    .sort(([,a],[,b]) => b.listeners.size - a.listeners.size);
+  // Drive reads previews serially. Never block the first visible receipt on the rest.
+  const batch = waiting.slice(0, active ? 5 : 1);
   if (!batch.length) return;
   active++;
   batch.forEach(([,j]) => { j.running = true; });
@@ -95,7 +97,7 @@ export function PhotoStrip({ item, onOpen }: {
         load();
         window.addEventListener('online', load);
       }
-    }, { rootMargin: '600px' });
+    }, { rootMargin: '320px' });
     observer.observe(container.current);
     return () => {
       observer.disconnect();
