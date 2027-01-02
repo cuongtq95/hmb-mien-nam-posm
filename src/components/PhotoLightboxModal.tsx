@@ -104,9 +104,9 @@ function Gallery({ item, startIndex, onClose, children }: { children?:React.Reac
             disabled={!src || error} onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut /> : <ZoomIn />}</button>
           <button type="button" aria-label="Đóng xem ảnh" className="p-3" onClick={onClose}><X /></button>
         </div>
-        {info&&<details key={index} className="px-3 pb-2 text-xs text-stone-700 shrink-0 max-h-[16dvh] overflow-auto">
-          <summary className="cursor-pointer truncate text-red-800" title={info}>ⓘ {info}</summary>
-          <p className="whitespace-pre-wrap break-words pt-1">{info}</p>
+        {info&&<details key={index} className="group px-3 pb-2 text-xs text-stone-700 shrink-0 max-h-[16dvh] overflow-auto">
+          <summary className="cursor-pointer truncate text-red-800 group-open:whitespace-pre-wrap group-open:break-words group-open:text-stone-700" title={info}>ⓘ {info}</summary>
+
         </details>}
         <div onTouchStart={e=>{
           const p=e.touches[0]
