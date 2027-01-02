@@ -262,6 +262,10 @@ export const SubmitSuccessScreen: React.FC<SubmitSuccessScreenProps> = ({
   onGoToLookup,
   onStartNew,
 }) => {
+  React.useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
   return (
     <section className="bg-white rounded-2xl border border-[#EAE0E0] shadow-sm p-6 sm:p-8 text-center space-y-5 max-w-xl mx-auto">
       <div className="w-14 h-14 rounded-full bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
