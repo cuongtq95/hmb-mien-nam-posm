@@ -1,8 +1,8 @@
 // The production build injects a list of static resources. Never intercept API calls.
-const files = ["apple-touch-icon.png","assets/LookupView-w1Jn1TbD.js","assets/Management-BRLzyeLq.js","assets/index-DTkWbHFb.js","assets/index-DeC2gBHj.css","assets/montserrat-cyrillic-ext-wght-normal-CO5hGrJv.woff2","assets/montserrat-cyrillic-wght-normal-EAA9jha_.woff2","assets/montserrat-latin-ext-wght-normal-BsZE-iaG.woff2","assets/montserrat-latin-wght-normal-l_AIctKy.woff2","assets/montserrat-vietnamese-wght-normal-k7S-YeeD.woff2","assets/sampleData-DBny5ujI.js","favicon-192x192.png","favicon-32x32.png","favicon-512x512.png","favicon.ico","index.html","logo-hmb-mien-nam.png","manifest.webmanifest"]
+const files = ["apple-touch-icon.png","assets/LookupView-CPf4KFsN.js","assets/Management-05wWu3pk.js","assets/index-Bczgxh8l.css","assets/index-FwuzKxIr.js","assets/montserrat-cyrillic-ext-wght-normal-CO5hGrJv.woff2","assets/montserrat-cyrillic-wght-normal-EAA9jha_.woff2","assets/montserrat-latin-ext-wght-normal-BsZE-iaG.woff2","assets/montserrat-latin-wght-normal-l_AIctKy.woff2","assets/montserrat-vietnamese-wght-normal-k7S-YeeD.woff2","assets/sampleData-DBny5ujI.js","favicon-192x192.png","favicon-32x32.png","favicon-512x512.png","favicon.ico","index.html","logo-hmb-mien-nam.png","manifest.webmanifest"]
 const scope = self.registration.scope
 const prefix = 'posm-shell:' + scope + ':'
-const version = prefix + '691efaa11fc23c2a'
+const version = prefix + '546f34d027a8ce5c'
 const assets = new Set(files.map(file => new URL(file, scope).href))
 const home = new URL('index.html', scope).href
 
